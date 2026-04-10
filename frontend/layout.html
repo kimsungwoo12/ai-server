@@ -1,0 +1,2721 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Office Layout Optimizer - Final Vertical Fix</title>
+    <style>
+        :root {
+            --bg-panel: #f4f4f5;
+            --bg-canvas: #333333;
+            --primary: #2563eb;
+            --danger: #ef4444;
+            --success: #22c55e;
+            --text: #1f2937;
+            --border: #d1d5db;
+        }
+        body { margin: 0; padding: 0; display: flex; height: 100vh; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; overflow: hidden; color: var(--text); user-select: none; }
+        
+        #sidebar { width: 360px; background: var(--bg-panel); border-right: 1px solid var(--border); display: flex; flex-direction: column; height: 100%; z-index: 10; box-shadow: 2px 0 5px rgba(0,0,0,0.05); }
+        #main { flex: 1; position: relative; background: var(--bg-canvas); overflow: hidden; cursor: default; outline: none; }
+        #main.drawing { cursor: crosshair; }
+        #main.panning { cursor: grab; }
+        #main.panning:active { cursor: grabbing; }
+
+        .panel-header { padding: 16px; background: #fff; border-bottom: 1px solid var(--border); font-weight: 700; font-size: 1.1rem; }
+        .scroll-area { flex: 1; overflow-y: auto; padding: 16px; }
+        .section { margin-bottom: 24px; border-bottom: 1px solid #e0e0e0; padding-bottom: 16px; }
+        .section:last-child { border: none; }
+        .section-title { font-size: 0.85rem; text-transform: uppercase; letter-spacing: 0.05em; color: #6b7280; margin-bottom: 12px; font-weight: 600; }
+        
+        .control-group { margin-bottom: 12px; }
+        .control-label { display: flex; justify-content: space-between; font-size: 0.9rem; margin-bottom: 4px; }
+        .control-val { font-family: monospace; color: var(--primary); }
+        input[type="range"] { width: 100%; cursor: pointer; }
+        input[type="number"] { width: 45%; padding: 4px; border: 1px solid #ccc; border-radius: 4px; }
+        select { width: 100%; padding: 6px; border-radius: 4px; border: 1px solid #ccc; font-size: 0.9rem; }
+        input[type="file"] { width: 100%; font-size: 0.9rem; }
+
+        .btn-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 12px; }
+        .btn { border: 1px solid var(--border); background: #fff; padding: 8px; border-radius: 4px; cursor: pointer; font-size: 0.8rem; transition: all 0.2s; text-align: center; }
+        .btn:hover { background: #eff6ff; border-color: var(--primary); color: var(--primary); }
+        .btn.primary { background: var(--primary); color: #fff; border: none; width: 100%; padding: 12px; font-size: 1rem; margin-top: 10px; }
+        .btn.primary:hover { background: #1d4ed8; }
+        .btn.active { background: var(--success); color: white; border-color: var(--success); }
+        .btn.danger { color: var(--danger); border-color: var(--danger); }
+        .btn.cad { background: #475569; color: #fff; border: none; width: 100%; padding: 12px; font-size: 1rem; margin-top: 8px; }
+
+        .tabs { display: flex; border-bottom: 1px solid var(--border); margin-bottom: 12px; }
+        .tab-btn { flex: 1; padding: 8px; border: none; background: transparent; cursor: pointer; border-bottom: 2px solid transparent; color: #6b7280; font-weight: 500; font-size: 0.9rem; }
+        .tab-btn.active { border-bottom-color: var(--primary); color: var(--primary); }
+        .tab-content { display: none; }
+        .tab-content.active { display: block; }
+
+        #stats-overlay { position: absolute; top: 20px; left: 50%; transform: translateX(-50%); background: rgba(255,255,255,0.95); padding: 10px 24px; border-radius: 30px; box-shadow: 0 4px 12px rgba(0,0,0,0.1); display: flex; gap: 24px; pointer-events: none; border: 1px solid var(--border); font-size: 0.95rem; z-index: 20; }
+        .stat-item b { display: block; font-size: 1.2rem; color: var(--primary); text-align: center; }
+        .stat-item span { font-size: 0.75rem; color: #6b7280; text-transform: uppercase; }
+
+        #view-controls { position: absolute; top: 20px; right: 20px; display: flex; gap: 4px; background: rgba(255,255,255,0.9); padding: 4px; border-radius: 8px; border: 1px solid var(--border); box-shadow: 0 2px 5px rgba(0,0,0,0.05); z-index: 20; }
+        .view-btn { padding: 6px 12px; border: 1px solid transparent; background: transparent; cursor: pointer; font-size: 0.85rem; border-radius: 4px; font-weight: 500; color: #4b5563; }
+        .view-btn.active { background: var(--primary); color: white; border-color: var(--primary); }
+
+        #optimize-panel { display:none !important; /* hidden */
+         position: absolute; bottom: 20px; right: 20px; background: rgba(255,255,255,0.95); padding: 16px; border-radius: 12px; border: 1px solid var(--border); box-shadow: 0 4px 12px rgba(0,0,0,0.1); z-index: 20; width: 220px; }
+        .opt-title { font-size: 0.85rem; font-weight: 700; color: #374151; margin-bottom: 10px; text-transform: uppercase; letter-spacing: 0.05em; }
+        .opt-option { display: flex; align-items: center; margin-bottom: 8px; cursor: pointer; font-size: 0.9rem; color: #4b5563; }
+        .opt-option:last-child { margin-bottom: 0; }
+        .opt-option input { margin-right: 8px; accent-color: var(--primary); }
+
+        .tooltip { font-size: 0.75rem; color: #6b7280; margin-top: 2px; }
+        .drawing-hint { position: absolute; bottom: 20px; left: 50%; transform: translateX(-50%); background: rgba(0,0,0,0.8); color: white; padding: 10px 20px; border-radius: 30px; font-size: 0.85rem; display: none; pointer-events: none; text-align: center; line-height: 1.4; z-index: 30; }
+        .dxf-status { font-size: 0.8rem; color: var(--success); margin-top: 4px; font-weight: bold; }
+    
+        /* [PATCH] Hide unused UI sections (presets / aisles / optimize) */
+        #section-presets, #section-aisles, #optimize-panel { display:none !important; }
+
+        /* [PATCH] Pattern Offset Rails */
+        .rail { position: absolute; pointer-events: auto; user-select: none; }
+        .rail .rail-track { position:absolute; left:0; top:0; right:0; bottom:0; border-radius: 999px; background: rgba(17,24,39,0.08); border: 1px solid rgba(17,24,39,0.12); }
+        .rail .rail-handle { position:absolute; width: 18px; height: 18px; border-radius: 999px; background: #fff; border: 2px solid var(--primary); box-shadow: 0 2px 8px rgba(0,0,0,0.15); transform: translate(-50%, -50%); }
+        .rail .rail-label { position:absolute; font-size: 12px; padding: 2px 6px; border-radius: 999px; background: rgba(255,255,255,0.9); border: 1px solid rgba(0,0,0,0.08); color: #111827; white-space: nowrap; }
+        .rail-x { left: 16px; right: 16px; bottom: 16px; height: 22px; }
+        .rail-x .rail-handle { top: 50%; }
+        .rail-x .rail-label { top: -26px; transform: translateX(-50%); }
+        .rail-y { top: 16px; bottom: 16px; right: 16px; width: 22px; }
+        .rail-y .rail-handle { left: 50%; }
+        .rail-y .rail-label { left: -6px; transform: translate(-100%, -50%); }
+        .rail { z-index: 8; }
+
+</style>
+</head>
+<body>
+
+<div id="sidebar">
+    <div class="panel-header">Office Layout (Pro+)</div>
+    
+    <div class="scroll-area">
+        <!-- [PROJECT] Save / Load -->
+        <div class="section" id="section-project">
+            <div class="section-title">프로젝트 저장/열기</div>
+            <div class="tooltip">현재 배치/옵션/방 정보를 서버에 저장하거나, 로컬 파일로 내보낼 수 있습니다.</div>
+            <div style="margin-top:10px; margin-bottom:8px;">
+                <input type="text" id="inp-projectName" placeholder="프로젝트 이름 입력" style="width:100%; box-sizing:border-box; padding:6px 8px; border:1px solid #ccc; border-radius:4px; font-size:0.9rem;" />
+            </div>
+            <div class="btn-grid" style="margin-bottom:8px;">
+                <button class="btn" style="background:#2563eb;color:#fff;border:none;" onclick="saveProjectToServer()">☁️ 서버에 저장</button>
+                <button class="btn" style="background:#0891b2;color:#fff;border:none;" onclick="openServerProjectList()">📋 서버에서 열기</button>
+            </div>
+            <div class="btn-grid">
+                <button class="btn" onclick="saveProject()">💾 파일로 저장</button>
+                <button class="btn" onclick="openProjectPicker()">📂 파일 열기</button>
+            </div>
+            <input type="file" id="inp-projectFile" accept=".json,.layout.json" style="display:none;" onchange="handleProjectFileInput(event)">
+            <div id="server-save-status" style="font-size:0.8rem;color:#059669;margin-top:6px;display:none;"></div>
+        </div>
+
+        <!-- 서버 프로젝트 목록 모달 -->
+        <div id="server-project-modal" style="display:none; position:fixed; inset:0; background:rgba(0,0,0,0.5); z-index:9999; align-items:center; justify-content:center;">
+            <div style="background:#fff; border-radius:12px; padding:24px; width:420px; max-width:95vw; max-height:80vh; display:flex; flex-direction:column; box-shadow:0 8px 32px rgba(0,0,0,0.2);">
+                <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:16px;">
+                    <h3 style="margin:0; font-size:1rem;">서버 저장 프로젝트</h3>
+                    <button onclick="document.getElementById('server-project-modal').style.display='none'" style="border:none;background:none;cursor:pointer;font-size:1.2rem;">✕</button>
+                </div>
+                <div id="server-project-list" style="overflow-y:auto; flex:1; margin-bottom:16px; border:1px solid #e5e7eb; border-radius:8px; min-height:100px;"></div>
+                <button onclick="document.getElementById('server-project-modal').style.display='none'" style="border:1px solid #d1d5db; background:#f9fafb; padding:8px 16px; border-radius:6px; cursor:pointer;">닫기</button>
+            </div>
+        </div>
+
+        <!-- 1. Grid -->
+        <div class="section">
+            <div class="section-title">그리드 설정</div>
+            <div class="control-group">
+                <div class="control-label">그리드 스냅 (mm)</div>
+                <select id="inp-gridSize">
+                    <option value="10">10mm</option>
+                    <option value="50">50mm</option>
+                    <option value="100" selected>100mm</option>
+                    <option value="500">500mm</option>
+                    <option value="1000">1000mm</option>
+                </select>
+            </div>
+        </div>
+
+        
+        <!-- 1.5 Rooms -->
+        <div class="section">
+            <div class="section-title">방 선택</div>
+            <div class="control-group">
+                <div class="control-label">활성 방</div>
+                <select id="inp-activeRoom"></select>
+                <div class="tooltip">캔버스에서 방 내부를 클릭해도 활성 방이 바뀝니다.</div>
+            </div>
+            <label class="opt-option" style="margin-top:8px;">
+                <input type="checkbox" id="inp-allRoomsApply">
+                모든 방에 설정 동시 적용
+            </label>
+        </div>
+<!-- 4. Obstacles -->
+        <div class="section" style="background: #fff1f2; margin: -16px -16px 24px -16px; padding: 16px; border-bottom: 1px solid #fecaca;">
+            <div class="section-title" style="color: #991b1b;">🚫 사용자 추가 금지구역</div>
+            <div style="display:flex; gap:8px; margin-bottom:8px;">
+                <input type="number" id="inp-blockW" value="1000" placeholder="W">
+                <input type="number" id="inp-blockH" value="1000" placeholder="H">
+            </div>
+            <div class="btn-grid">
+                <button class="btn" onclick="addBlock()">+ 구역 추가</button>
+                <button class="btn danger" onclick="deleteSelected()">선택 삭제</button>
+            </div>
+        </div>
+
+        <!-- 5. DXF & Desk Tabs -->
+        <div class="section">
+            <div class="tabs">
+                <button class="tab-btn active" onclick="switchTab('space')" id="tab-btn-space">도면/공간</button>
+                <button class="tab-btn" onclick="switchTab('desk')" id="tab-btn-desk">책상 설정</button>
+            </div>
+
+            <!-- DXF Input -->
+            <div id="tab-content-space" class="tab-content active">
+                <div class="control-group">
+                    <div class="control-label">DXF 파일 업로드 (mm)</div>
+                    <input type="file" id="inp-dxfFile" accept=".dxf" onchange="handleDXFUpload(this)">
+                    <div id="dxf-status" class="dxf-status">기본 공간 사용 중</div>
+                </div>
+                <button class="btn" style="width:100%; margin-top:8px; margin-bottom:12px;" onclick="fitCameraToContent()">🔍 화면 맞춤 (Zoom Fit)</button>
+                
+                <div class="control-group">
+                    <div class="control-label">외곽간격(벽-좌석) <span class="control-val" id="val-outerSeatClear"></span></div>
+                    <input type="range" id="inp-outerSeatClear" min="0" max="2000" step="50">
+                    <div class="tooltip">* 의자가 벽 쪽에 있을 때만 적용</div>
+                </div>
+            </div>
+
+            <div id="tab-content-desk" class="tab-content">
+                <div class="control-group">
+                    <div class="control-label">책상 너비 <span class="control-val" id="val-deskW"></span></div>
+                    <input type="range" id="inp-deskW" min="1000" max="2000" step="50">
+                </div>
+                <div class="control-group">
+                    <div class="control-label">책상 깊이 <span class="control-val" id="val-deskH"></span></div>
+                    <input type="range" id="inp-deskH" min="600" max="1000" step="50">
+                </div>
+
+                <div class="section" style="margin-top:16px; padding-top:16px; border-top:1px solid #e5e7eb;">
+                    <div class="section-title">팀장석</div>
+                    <label class="opt-option" style="margin-top:8px; display:flex; align-items:center; gap:8px;">
+                        <input type="checkbox" id="inp-managerEnabled">
+                        팀장석 기능 사용
+                    </label>
+                    <div id="manager-settings" style="display:none; margin-top:10px;">
+                        <label class="opt-option" style="margin-top:8px; display:flex; align-items:center; gap:8px;">
+                            <input type="checkbox" id="inp-managerSameSize" checked>
+                            일반석과 동일 치수 사용
+                        </label>
+                        <div class="control-group">
+                            <div class="control-label">가로형 클러스터 부착 방향</div>
+                            <select id="inp-managerAttachHorizontal">
+                                <option value="right" selected>우측</option>
+                                <option value="left">좌측</option>
+                            </select>
+                        </div>
+                        <div class="control-group">
+                            <div class="control-label">세로형 클러스터 부착 방향</div>
+                            <select id="inp-managerAttachVertical">
+                                <option value="top" selected>상단</option>
+                                <option value="bottom">하단</option>
+                            </select>
+                        </div>
+                        <div class="tooltip" style="margin-bottom:8px;">클러스터 1개당 팀장석 1개를 끝단에 배치합니다. 자리 부족 시 생략됩니다.</div>
+                        <div class="control-group" id="grp-managerDeskW">
+                            <div class="control-label">팀장석 너비 <span class="control-val" id="val-managerDeskW"></span></div>
+                            <input type="range" id="inp-managerDeskW" min="1000" max="2400" step="50">
+                        </div>
+                        <div class="control-group" id="grp-managerDeskH">
+                            <div class="control-label">팀장석 깊이 <span class="control-val" id="val-managerDeskH"></span></div>
+                            <input type="range" id="inp-managerDeskH" min="600" max="1200" step="50">
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- 6. Layout Logic -->
+        <div class="section">
+            <div class="section-title">배치 로직 및 오프셋</div>
+            
+            <div class="btn-grid" style="margin-bottom: 12px;">
+                <button class="btn active" id="btn-orient-h" onclick="setOrientation('horizontal')">가로형 (Horizontal)</button>
+                <button class="btn" id="btn-orient-v" onclick="setOrientation('vertical')">세로형 (Vertical)</button>
+            </div>
+
+            <div class="control-group">
+                <div class="control-label">배치 패턴</div>
+                <select id="inp-layoutType">
+                    <option value="linear">일자형 (Linear)</option>
+                    <option value="face">대면형 (Face-to-Face)</option>
+                    <option value="cluster">클러스터 (Cluster)</option>
+                </select>
+            </div>
+
+            <div class="control-group" id="grp-gapX">
+                <div class="control-label">책상 간격 (좌우) <span class="control-val" id="val-gapX"></span></div>
+                <input type="range" id="inp-gapX" min="0" max="500" step="10">
+            </div>
+
+            <div class="control-group" id="grp-groupGap">
+                <div class="control-label" id="lbl-groupGap">그룹 간격</div>
+                <div style="text-align:right; font-size:0.8rem; color:var(--primary); margin-bottom:4px;" id="val-groupGap"></div>
+                <input type="range" id="inp-groupGap" min="800" max="3000" step="100">
+            </div>
+
+            <div class="control-group" id="grp-groupSpacing" style="display:none;">
+                <div class="control-label">그룹 간 가로 간격 <span class="control-val" id="val-groupSpacing"></span></div>
+                <input type="range" id="inp-groupSpacing" min="0" max="2000" step="50">
+            </div>
+
+            <div class="control-group" id="grp-aisleSub">
+                <div class="control-label">보조 통로 (열 간격) <span class="control-val" id="val-aisleSub"></span></div>
+                <input type="range" id="inp-aisleSub" min="600" max="1500" step="50">
+            </div>
+
+            <div class="control-group" id="grp-clusterSize">
+                <div class="control-label" id="lbl-clusterSize">그룹 크기</div>
+                <div style="text-align:right; font-size:0.8rem; color:var(--primary); margin-bottom:4px;" id="val-clusterSize"></div>
+                <input type="range" id="inp-clusterSize" min="1" max="12" step="1" value="4">
+            </div>
+
+            <div class="control-group">
+                <div class="control-label">패턴 오프셋 X <span class="control-val" id="val-patternOffsetX"></span></div>
+                <input type="range" id="inp-patternOffsetX" min="0" max="10000" step="100">
+            </div>
+            <div class="control-group">
+                <div class="control-label">패턴 오프셋 Y <span class="control-val" id="val-patternOffsetY"></span></div>
+                <input type="range" id="inp-patternOffsetY" min="0" max="10000" step="100">
+            </div>
+            <div class="control-group">
+                <div class="control-label">Void (여백) <span class="control-val" id="val-voidRatio"></span></div>
+                <input type="range" id="inp-voidRatio" min="0" max="0.5" step="0.01">
+            </div>
+        </div>
+
+        
+        <!-- 7. Max Seats (Aisle-based) -->
+        <div class="section" id="section-maxSeats">
+            <div class="section-title">최대 좌석 자동배치</div>
+            <div class="tooltip">최소 통로폭 800mm 기준으로 각 방을 최대 좌석으로 재배치합니다. (클러스터 등맞대기 최소 1700mm)</div>
+            <button class="btn" style="width:100%; margin-top:10px;" onclick="applyMaxSeatsLayout()">🧮 최대 좌석으로 재배치</button>
+            <div style="margin-top:10px; font-size:0.9rem;">
+                <div style="display:flex; justify-content:space-between; margin-bottom:6px;">
+                    <span style="color:#6b7280;">활성 방 좌석</span>
+                    <b id="maxSeats-active" style="color:var(--primary); font-family:monospace;">-</b>
+                </div>
+                <div id="maxSeats-list" style="border:1px solid var(--border); background:#fff; border-radius:8px; padding:10px; max-height:160px; overflow:auto; font-family:monospace; font-size:12px; line-height:1.4;"></div>
+            </div>
+        </div>
+
+<button class="btn primary" onclick="exportJSON()">JSON 다운로드</button>
+        <button class="btn cad" onclick="exportDXF()">DXF 다운로드 (CAD)</button>
+        <div class="tooltip" style="margin-top:12px; text-align:center;">Ctrl+Z: 실행취소 / Ctrl+Shift+Z: 다시실행</div>
+    </div>
+</div>
+
+<div id="main" tabindex="0">
+    <div id="stats-overlay">
+        <div class="stat-item"><b id="stat-seats">0</b><span>총 좌석</span></div>
+        <div class="stat-item"><b id="stat-area">0㎡</b><span>전용 면적</span></div>
+        <div class="stat-item"><b id="stat-density">0%</b><span>효율</span></div>
+    </div>
+    
+    <div id="view-controls">
+        <button class="view-btn active" onclick="setViewMode(1)" id="btn-mode-1">기본</button>
+        <button class="view-btn" onclick="setViewMode(2)" id="btn-mode-2">치수</button>
+        <button class="view-btn" onclick="setViewMode(3)" id="btn-mode-3">렌더</button>
+    </div>
+<div id="draw-hint" class="drawing-hint">
+        시작점 클릭 → 마우스 이동 → 끝점 클릭<br>
+        (그리드 스냅 자동 적용)
+    </div>
+    <canvas id="canvas"></canvas>
+    <!-- [PATCH] Pattern Offset Rails (drag to adjust) -->
+    <div id="railX" class="rail rail-x" title="패턴 오프셋 X (드래그)">
+        <div class="rail-track"></div>
+        <div id="railX-handle" class="rail-handle"></div>
+        <div id="railX-label" class="rail-label"></div>
+    </div>
+    <div id="railY" class="rail rail-y" title="패턴 오프셋 Y (드래그)">
+        <div class="rail-track"></div>
+        <div id="railY-handle" class="rail-handle"></div>
+        <div id="railY-label" class="rail-label"></div>
+    </div>
+
+</div>
+
+<script>
+/** 1. STATE & GEOMETRY */
+const DEFAULT_BOUNDARY = [
+    [{x:0, y:0}, {x:15000, y:0}, {x:15000, y:10000}, {x:0, y:10000}]
+];
+
+const state = {
+    roomW: 15000, roomH: 10000,
+    deskW: 1400, deskH: 700,
+    gapX: 20, groupGap: 1500, groupSpacing: 100, aisleSub: 900,
+    patternOffsetX: 5000, patternOffsetY: 5000,
+    layoutType: 'linear', clusterSize: 4, voidRatio: 0.0,
+    layoutOptimizeMode: 'seat',
+    
+    outerSeatClear: 600,
+    layoutOrientation: 'horizontal', 
+
+    managerEnabled: false,
+    managerSameSize: true,
+    managerDeskW: 1600,
+    managerDeskH: 800,
+    managerAttachHorizontal: 'right',
+    managerAttachVertical: 'top', 
+
+    boundaryPolygons: JSON.parse(JSON.stringify(DEFAULT_BOUNDARY)), 
+    dxfBlocks: [], 
+    
+    aisles: [], userBlocks: [], removedModuleIds: [],
+    
+    gridSize: 100,
+    scale: 0.05, panX: 100, panY: 100, viewMode: 1, 
+
+    items: [],
+    
+    // Interaction State
+    isDrawingAisle: false, 
+    drawingAisleStart: null, 
+    drawingAisleCurrent: null,
+    
+    selection: null, 
+    isDragging: false, 
+    isPanning: false,
+    dragStartWorld: {x:0, y:0}, 
+    dragOriginalPos: null,
+    dragMode: 'move', // 'move' or 'resize'
+    resizeHandle: null // 0,1,2,3 for corners
+};
+
+
+// ============================================================
+// [MULTI-ROOM PATCH] rooms + per-room configs + active selection
+// ============================================================
+
+const CONFIG_KEYS = [
+  'deskW','deskH','gapX','groupGap','groupSpacing','aisleSub',
+  'patternOffsetX','patternOffsetY','layoutType','clusterSize','voidRatio',
+  'layoutOptimizeMode','gridSize','outerSeatClear','layoutOrientation',
+  'managerEnabled','managerSameSize','managerDeskW','managerDeskH','managerAttachHorizontal','managerAttachVertical'
+];
+
+state.rooms = [];               // [{id, poly}]
+state.roomConfigs = {};         // { [roomId]: {..cfg..} }
+state.activeRoomId = null;      // current active room
+state.allRoomsApply = false;    // UI checkbox
+
+function cloneCfgFromState() {
+  const cfg = {}
+
+function syncBoundaryFromRooms() {
+    // Backward compatibility: keep boundaryPolygons as canonical polygon list
+    if (Array.isArray(state.rooms) && state.rooms.length) {
+        state.boundaryPolygons = state.rooms.map(r => r.poly).filter(p => Array.isArray(p) && p.length);
+    }
+}
+;
+  for (const k of CONFIG_KEYS) cfg[k] = state[k];
+  return cfg;
+}
+
+function rebuildRoomsFromBoundaryPolygons() {
+  const prevConfigs = state.roomConfigs || {};
+  const nextRooms = (state.boundaryPolygons || []).map((poly, idx) => {
+    const id = `room_${idx+1}`;
+    return { id, poly };
+  });
+  state.rooms = nextRooms;
+
+  // keep existing configs when possible, otherwise seed from current state
+  const nextConfigs = {};
+  for (const room of nextRooms) {
+    nextConfigs[room.id] = prevConfigs[room.id] ? { ...prevConfigs[room.id] } : cloneCfgFromState();
+  }
+  state.roomConfigs = nextConfigs;
+
+  if (!state.activeRoomId || !state.roomConfigs[state.activeRoomId]) {
+    state.activeRoomId = nextRooms.length ? nextRooms[0].id : null;
+  }
+
+  refreshRoomSelectUI();
+}
+
+function getActiveRoom() {
+  return state.rooms.find(r => r.id === state.activeRoomId) || null;
+}
+
+function getCfg(roomId) {
+  const cfg = state.roomConfigs[roomId];
+  return cfg ? cfg : cloneCfgFromState();
+}
+
+function applyCfgToState(cfg) {
+  for (const k of CONFIG_KEYS) {
+    if (typeof cfg[k] !== 'undefined') state[k] = cfg[k];
+  }
+}
+
+function setActiveRoom(roomId) {
+  if (!roomId || !state.roomConfigs[roomId]) return;
+  state.activeRoomId = roomId;
+  applyCfgToState(getCfg(roomId));
+  updateUIControls();
+  requestRecompute();
+}
+
+function refreshRoomSelectUI() {
+  const sel = document.getElementById('inp-activeRoom');
+  if (!sel) return;
+  sel.innerHTML = '';
+  for (const r of state.rooms) {
+    const opt = document.createElement('option');
+    opt.value = r.id;
+    opt.textContent = r.id.replace('room_','Room ');
+    sel.appendChild(opt);
+  }
+  sel.value = state.activeRoomId || '';
+}
+
+function detectRoomIdAtPoint(x, y) {
+  for (const r of state.rooms) {
+    if (isPointInPolygon({x,y}, r.poly)) return r.id;
+  }
+  return null;
+}
+
+// Init rooms from default boundary
+rebuildRoomsFromBoundaryPolygons();
+// --- HELPER FUNCTIONS ---
+function drawRR(ctx, x, y, w, h, r) {
+    if (w < 2 * r) r = w / 2;
+    if (h < 2 * r) r = h / 2;
+    ctx.beginPath();
+    ctx.moveTo(x + r, y);
+    ctx.arcTo(x + w, y, x + w, y + h, r);
+    ctx.arcTo(x + w, y + h, x, y + h, r);
+    ctx.arcTo(x, y + h, x, y, r);
+    ctx.arcTo(x, y, x + w, y, r);
+    ctx.closePath();
+}
+
+function isPointInPolygon(p, polygon) {
+    let isInside = false;
+    for (let i = 0, j = polygon.length - 1; i < polygon.length; j = i++) {
+        const xi = polygon[i].x, yi = polygon[i].y;
+        const xj = polygon[j].x, yj = polygon[j].y;
+        const intersect = ((yi > p.y) !== (yj > p.y)) &&
+            (p.x < (xj - xi) * (p.y - yi) / (yj - yi) + xi);
+        if (intersect) isInside = !isInside;
+    }
+    return isInside;
+}
+
+function getPolygonBounds(poly) {
+    let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
+    poly.forEach(p => {
+        if(p.x < minX) minX = p.x; if(p.x > maxX) maxX = p.x;
+        if(p.y < minY) minY = p.y; if(p.y > maxY) maxY = p.y;
+    });
+    return { minX, minY, maxX, maxY };
+}
+
+function isRectInSpecificPolygon(rect, poly) {
+    const inset = 5; 
+    const pts = [
+        {x: rect.x + inset, y: rect.y + inset},
+        {x: rect.x + rect.w - inset, y: rect.y + inset},
+        {x: rect.x + rect.w - inset, y: rect.y + rect.h - inset},
+        {x: rect.x + inset, y: rect.y + rect.h - inset}
+    ];
+    return pts.every(p => isPointInPolygon(p, poly));
+}
+
+function isRectCollidingWithGlobalObstacles(rect) {
+    const rLeft = rect.x, rRight = rect.x + rect.w;
+    const rTop = rect.y, rBottom = rect.y + rect.h;
+    
+    // User Blocks
+    for (const b of state.userBlocks) {
+        if (rect.x < b.x + b.w && rect.x + rect.w > b.x && rect.y < b.y + b.h && rect.y + rect.h > b.y) return true;
+    }
+    // Aisles
+    for (const a of state.aisles) {
+        if (rect.x < a.x + a.w && rect.x + rect.w > a.x && rect.y < a.y + a.h && rect.y + rect.h > a.y) return true;
+    }
+    // DXF Blocks (Polygons)
+    for(const poly of state.dxfBlocks) {
+        for(const p of poly) {
+            if(p.x >= rLeft && p.x <= rRight && p.y >= rTop && p.y <= rBottom) return true;
+        }
+        const pts = [{x: rLeft, y: rTop}, {x: rRight, y: rTop}, {x: rRight, y: rBottom}, {x: rLeft, y: rBottom}];
+        if(pts.some(p => isPointInPolygon(p, poly))) return true;
+        
+        if(isPointInPolygon({x: rLeft + rect.w/2, y: rTop + rect.h/2}, poly)) return true;
+    }
+    return false;
+}
+
+// --- DXF PARSER ---
+function parseDXF(text) {
+    const lines = text.split(/\r\n|\r|\n/);
+    let lineIdx = 0;
+    function readPair() {
+        while (lineIdx < lines.length) {
+            const codeLine = lines[lineIdx++].trim();
+            if (codeLine === '') continue;
+            const valueLine = (lineIdx < lines.length) ? lines[lineIdx++].trim() : "";
+            const code = parseInt(codeLine, 10);
+            if (isNaN(code)) continue;
+            return { code, value: valueLine };
+        }
+        return null;
+    }
+    const boundaries = [];
+    const blocks = [];
+    let inEntities = false;
+    let currentEntity = null;
+    function finalizeEntity(ent) {
+        if (!ent || !ent.vertices || ent.vertices.length < 3) return;
+        const layerRaw = ent.layer || '0'; 
+        const layer = String(layerRaw).toUpperCase().trim();
+        if (layer === 'BOUNDARY') boundaries.push(ent.vertices);
+        else if (layer === 'BLOCK') blocks.push(ent.vertices);
+    }
+    let pair = readPair();
+    while (pair) {
+        if (pair.code === 0 && pair.value === 'SECTION') {
+            const nextP = readPair();
+            inEntities = (nextP && nextP.code === 2 && nextP.value === 'ENTITIES');
+            pair = readPair();
+            continue;
+        }
+        if (pair.code === 0 && pair.value === 'ENDSEC') {
+            inEntities = false;
+            pair = readPair();
+            continue;
+        }
+        if (inEntities) {
+            if (pair.code === 0) {
+                if (currentEntity) { finalizeEntity(currentEntity); currentEntity = null; }
+                const type = pair.value;
+                if (type === 'LWPOLYLINE' || type === 'POLYLINE') {
+                    currentEntity = { type, layer: '0', vertices: [], tempX: null, isPolyline: (type==='POLYLINE') };
+                } else if (type === 'VERTEX' && currentEntity && currentEntity.isPolyline) {
+                    currentEntity.inVertex = true; currentEntity.tempVertex = {x: null, y: null};
+                } else if (type === 'SEQEND' && currentEntity && currentEntity.isPolyline) {
+                    finalizeEntity(currentEntity); currentEntity = null;
+                } else { currentEntity = null; }
+            } else if (currentEntity) {
+                if (pair.code === 8) { if (!currentEntity.inVertex) currentEntity.layer = pair.value; }
+                if (currentEntity.type === 'LWPOLYLINE') {
+                    if (pair.code === 10) currentEntity.tempX = parseFloat(pair.value);
+                    else if (pair.code === 20 && currentEntity.tempX !== null) {
+                        currentEntity.vertices.push({ x: currentEntity.tempX, y: parseFloat(pair.value) });
+                        currentEntity.tempX = null;
+                    }
+                } else if (currentEntity.isPolyline && currentEntity.inVertex) {
+                    if (pair.code === 10) currentEntity.tempVertex.x = parseFloat(pair.value);
+                    else if (pair.code === 20) currentEntity.tempVertex.y = parseFloat(pair.value);
+                }
+            }
+        }
+        if (pair.code === 0 && currentEntity && currentEntity.isPolyline && currentEntity.inVertex) {
+             if (currentEntity.tempVertex && currentEntity.tempVertex.x !== null && currentEntity.tempVertex.y !== null) {
+                 currentEntity.vertices.push(currentEntity.tempVertex);
+             }
+             currentEntity.inVertex = false; currentEntity.tempVertex = null;
+        }
+        pair = readPair();
+    }
+    if (currentEntity) finalizeEntity(currentEntity);
+    return { boundaries, blocks };
+}
+
+function handleDXFUpload(input) {
+    const file = input.files[0];
+    if (!file) return;
+
+    const reader = new FileReader();
+    // Keep original encoding attempt, but fall back automatically if needed
+    reader.readAsText(file, "EUC-KR");
+
+    reader.onload = (e) => {
+        const text = e.target.result;
+        try {
+            const result = parseDXF(text);
+
+            if (!result || (!result.boundaries?.length && !result.blocks?.length)) {
+                alert("DXF 파일에서 BOUNDARY 또는 BLOCK 레이어를 찾을 수 없습니다.");
+                return;
+            }
+
+            // Choose a reference poly to normalize origin/scale (largest boundary preferred)
+            let refPoly = null;
+            if (result.boundaries && result.boundaries.length) {
+                let mainIdx = 0, maxArea = -1;
+                result.boundaries.forEach((poly, idx) => {
+                    const b = getPolygonBounds(poly);
+                    const area = (b.maxX - b.minX) * (b.maxY - b.minY);
+                    if (area > maxArea) { maxArea = area; mainIdx = idx; }
+                });
+                refPoly = result.boundaries[mainIdx];
+            } else {
+                refPoly = result.blocks[0];
+            }
+
+            let bMinX = Infinity, bMinY = Infinity, bMaxX = -Infinity, bMaxY = -Infinity;
+            refPoly.forEach(p => {
+                if (p.x < bMinX) bMinX = p.x;
+                if (p.y < bMinY) bMinY = p.y;
+                if (p.x > bMaxX) bMaxX = p.x;
+                if (p.y > bMaxY) bMaxY = p.y;
+            });
+
+            // Heuristic: if unit looks like meters (too small), scale up to mm
+            let scaleFactor = 1.0;
+            if ((bMaxX - bMinX) < 3000) scaleFactor = 1000.0;
+
+            
+            state.dxfTransform = { bMinX, bMinY, bMaxX, bMaxY, scaleFactor, flippedY: true };
+const normalize = (polys) => {
+                (polys || []).forEach(poly => {
+                    poly.forEach(p => {
+                        p.x = (p.x - bMinX) * scaleFactor;
+                        // DXF는 Y가 위로 증가, Canvas는 Y가 아래로 증가 → 업로드 시 상하(미러) 뒤집힘 방지
+                        // refPoly 기준 bbox의 maxY를 사용해서 Y축을 뒤집어 CAD에서 보던 방향과 동일하게 맞춤
+                        p.y = (bMaxY - p.y) * scaleFactor;
+                    });
+                });
+            };
+            normalize(result.boundaries);
+            normalize(result.blocks);
+
+            pushHistory();
+
+            // Store
+            state.boundaryPolygons = result.boundaries || [];
+            state.dxfBlocks = result.blocks || [];
+
+            // Build rooms/configs using a single canonical function (prevents id mismatch)
+            rebuildRoomsFromBoundaryPolygons();
+
+            // Update room extents
+            let maxX = 0, maxY = 0;
+            const polys = (state.rooms && state.rooms.length) ? state.rooms.map(r => r.poly) : state.boundaryPolygons;
+            polys.forEach(poly => poly.forEach(p => { if (p.x > maxX) maxX = p.x; if (p.y > maxY) maxY = p.y; }));
+            state.roomW = maxX || 15000;
+            state.roomH = maxY || 10000;
+
+            // Status
+            const nRooms = state.boundaryPolygons.length;
+            const st = document.getElementById('dxf-status');
+            if (st) {
+                st.innerText = `로드 완료: ${file.name} (Rooms: ${nRooms})`;
+                st.style.color = 'var(--primary)';
+            }
+
+            // Refit and recompute after DOM/layout settles
+            setTimeout(() => { fitCameraToContent(); requestRecompute(); }, 0);
+            setTimeout(() => { fitCameraToContent(); }, 80);
+
+        } catch (err) {
+            console.error("[DXF parse error]", err);
+            alert("DXF 파일 파싱중 오류 발생 (콘솔 확인).");
+        }
+    };
+
+    // If EUC-KR decode fails silently, provide a fallback path
+    reader.onerror = (e) => {
+        console.error("[DXF read error]", e);
+        alert("DXF 파일을 읽는 중 오류가 발생했습니다.");
+    };
+}
+
+function fitCameraToContent() {
+    let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
+    const targets = state.boundaryPolygons.length > 0 ? state.boundaryPolygons : state.dxfBlocks;
+    targets.forEach(poly => {
+        const b = getPolygonBounds(poly);
+        minX = Math.min(minX, b.minX); maxX = Math.max(maxX, b.maxX);
+        minY = Math.min(minY, b.minY); maxY = Math.max(maxY, b.maxY);
+    });
+    if (minX === Infinity) { state.scale=0.05; return; }
+
+    const contentW = maxX - minX; const contentH = maxY - minY;
+    if(contentW <= 0) return;
+
+    const canvasW = (state._cssW || canvas.getBoundingClientRect().width || canvas.width);
+    const canvasH = (state._cssH || canvas.getBoundingClientRect().height || canvas.height);
+    const margin = 50;
+    const scaleX = (canvasW - margin*2) / contentW;
+    const scaleY = (canvasH - margin*2) / contentH;
+    state.scale = Math.min(scaleX, scaleY);
+    
+    state.panX = margin - minX * state.scale + (canvasW - margin*2 - contentW * state.scale) / 2;
+    state.panY = margin - minY * state.scale + (canvasH - margin*2 - contentH * state.scale) / 2;
+    draw();
+}
+
+// --- HISTORY ---
+let historyPast = [];
+let historyFuture = [];
+const HISTORY_MAX = 100;
+
+function getSnapshot() { return JSON.stringify(state); }
+function restoreSnapshot(json) {
+    const data = JSON.parse(json);
+    Object.assign(state, data);
+    updateUIControls();
+    requestRecompute();
+}
+function pushHistory() {
+    if (historyPast.length >= HISTORY_MAX) historyPast.shift();
+    historyPast.push(getSnapshot());
+    historyFuture = []; 
+}
+function undo() {
+    if (historyPast.length === 0) return;
+    historyFuture.push(getSnapshot());
+    restoreSnapshot(historyPast.pop());
+}
+function redo() {
+    if (historyFuture.length === 0) return;
+    historyPast.push(getSnapshot());
+    restoreSnapshot(historyFuture.pop());
+}
+
+const inputMap = {
+    'inp-deskW': 'deskW', 'inp-deskH': 'deskH', 'inp-gapX': 'gapX',
+    'inp-groupGap': 'groupGap', 'inp-groupSpacing': 'groupSpacing', 'inp-aisleSub': 'aisleSub',
+    'inp-layoutType': 'layoutType', 'inp-clusterSize': 'clusterSize',
+    'inp-voidRatio': 'voidRatio', 'inp-gridSize': 'gridSize',
+    'inp-patternOffsetX': 'patternOffsetX', 'inp-patternOffsetY': 'patternOffsetY',
+    'inp-outerSeatClear': 'outerSeatClear',
+    'inp-managerDeskW': 'managerDeskW', 'inp-managerDeskH': 'managerDeskH',
+    'inp-managerAttachHorizontal': 'managerAttachHorizontal', 'inp-managerAttachVertical': 'managerAttachVertical'
+};
+
+function updateUIControls() {
+    Object.keys(inputMap).forEach(id => {
+        const el = document.getElementById(id);
+        if(el) {
+            el.value = state[inputMap[id]];
+            const d = document.getElementById('val-' + inputMap[id]);
+            if(d) d.innerText = state[inputMap[id]];
+        }
+    });
+
+    // [MULTI-ROOM] room UI
+    const roomSel = document.getElementById('inp-activeRoom');
+    if (roomSel) roomSel.value = state.activeRoomId || '';
+    const allChk = document.getElementById('inp-allRoomsApply');
+    if (allChk) allChk.checked = !!state.allRoomsApply;
+    const radios = document.getElementsByName('optMode');
+    for(const r of radios) { r.checked = (r.value === state.layoutOptimizeMode); }
+    
+    document.getElementById('btn-orient-h').className = state.layoutOrientation === 'horizontal' ? 'btn active' : 'btn';
+    document.getElementById('btn-orient-v').className = state.layoutOrientation === 'vertical' ? 'btn active' : 'btn';
+
+    const me = document.getElementById('inp-managerEnabled');
+    if (me) me.checked = !!state.managerEnabled;
+    const ms = document.getElementById('inp-managerSameSize');
+    if (ms) ms.checked = !!state.managerSameSize;
+    const mh = document.getElementById('inp-managerAttachHorizontal');
+    if (mh) mh.value = state.managerAttachHorizontal || 'right';
+    const mv = document.getElementById('inp-managerAttachVertical');
+    if (mv) mv.value = state.managerAttachVertical || 'top';
+
+    updateDynamicPanel();
+    
+    const btn = document.getElementById('btn-draw');
+    if(state.isDrawingAisle) {
+        if(btn){ btn.classList.add('active'); btn.innerText = '취소'; }
+        document.getElementById('draw-hint').style.display = 'block';
+        if(mainEl) mainEl.classList.add('drawing');
+    } else {
+        if(btn){ btn.classList.remove('active'); btn.innerText = '+ 통로 그리기'; }
+        document.getElementById('draw-hint').style.display = 'none';
+        if(mainEl) mainEl.classList.remove('drawing');
+    }
+}
+
+function updateDynamicPanel() {
+    const type = state.layoutType;
+    document.getElementById('grp-gapX').style.display = 'block';
+    document.getElementById('grp-groupGap').style.display = 'block';
+    document.getElementById('grp-aisleSub').style.display = 'block';
+    document.getElementById('grp-clusterSize').style.display = 'block';
+    document.getElementById('grp-groupSpacing').style.display = 'none';
+
+    const lblGroupGap = document.getElementById('lbl-groupGap');
+    const lblClusterSize = document.getElementById('lbl-clusterSize');
+
+    if (type === 'linear') {
+        lblGroupGap.innerText = "책상-책상 간격 (Row Gap)";
+        lblClusterSize.innerText = "그룹 크기 (Row Count)";
+        document.getElementById('grp-aisleSub').style.display = 'none';
+        document.getElementById('grp-groupSpacing').style.display = 'block';
+    } else if (type === 'face') {
+        lblGroupGap.innerText = "등맞대기 간격 (Back-to-Back)";
+        lblClusterSize.innerText = "그룹 크기 (Row Count)";
+        document.getElementById('grp-aisleSub').style.display = 'none';
+        document.getElementById('grp-groupSpacing').style.display = 'block';
+    } else {
+        lblGroupGap.innerText = "그룹 간격 (등맞대기)";
+        lblClusterSize.innerText = "클러스터 크기 (Seats)";
+        document.getElementById('grp-groupSpacing').style.display = 'none';
+    }
+    const mgrWrap = document.getElementById('manager-settings');
+    if (mgrWrap) mgrWrap.style.display = state.managerEnabled ? 'block' : 'none';
+    const same = !!state.managerSameSize;
+    const mdw = document.getElementById('inp-managerDeskW');
+    const mdh = document.getElementById('inp-managerDeskH');
+    if (mdw) mdw.disabled = same;
+    if (mdh) mdh.disabled = same;
+}
+
+
+/** CORE LOGIC (VERTICAL FIX APPLIED) */
+function snap(val) {
+    const s = state.gridSize;
+    return Math.round(val / s) * s;
+}
+
+function generateLayout() {
+    const { boundaryPolygons, dxfBlocks, userBlocks, aisles } = state;
+
+    let finalItems = [];
+    const removedSet = new Set(state.removedModuleIds);
+    let globalCounter = 0;
+
+    const roomPolys = (Array.isArray(state.rooms) && state.rooms.length) ? state.rooms.map(r=>r.poly) : boundaryPolygons;
+    roomPolys.forEach((roomPoly, roomIdx) => {
+        const roomId = (state.rooms[roomIdx] && state.rooms[roomIdx].id) ? state.rooms[roomIdx].id : `room_${roomIdx+1}`;
+        const cfg = getCfg(roomId);
+
+        const deskW = cfg.deskW, deskH = cfg.deskH;
+        const gapX = cfg.gapX, groupGap = cfg.groupGap, groupSpacing = cfg.groupSpacing, aisleSub = cfg.aisleSub;
+        const layoutType = cfg.layoutType, clusterSize = cfg.clusterSize;
+        const patternOffsetX = cfg.patternOffsetX, patternOffsetY = cfg.patternOffsetY;
+        const layoutOptimizeMode = cfg.layoutOptimizeMode;
+        const gridSize = cfg.gridSize;
+        const outerSeatClear = cfg.outerSeatClear;
+        const layoutOrientation = cfg.layoutOrientation;
+
+        const snapRoom = (val) => {
+            const s = gridSize || 100;
+            return Math.round(val / s) * s;
+        };
+
+        const b = getPolygonBounds(roomPoly);
+        const safeMinX = b.minX; const safeMinY = b.minY;
+        const safeMaxX = b.maxX; const safeMaxY = b.maxY;
+        if (safeMaxX <= safeMinX || safeMaxY <= safeMinY) return;
+
+        const isVert = layoutOrientation === 'vertical';
+        // Effective Width/Height for the desk itself
+        const eDeskW = isVert ? deskH : deskW;
+        const eDeskH = isVert ? deskW : deskH;
+        const managerEnabled = !!cfg.managerEnabled;
+        const managerSameSize = !!cfg.managerSameSize;
+        const managerDeskWBase = managerSameSize ? deskW : (cfg.managerDeskW || deskW);
+        const managerDeskHBase = managerSameSize ? deskH : (cfg.managerDeskH || deskH);
+        const managerGap = Math.max(100, gapX || 0);
+
+        const simulateRoom = (offX, offY) => {
+            const tempItems = [];
+            const tryAddRaw = (x, y, dirKey, itemW, itemH, role='normal') => {
+                if (x < safeMinX || x + itemW > safeMaxX || y < safeMinY || y + itemH > safeMaxY) return false;
+
+                const deskRect = {x, y, w: itemW, h: itemH};
+                if (!isRectInSpecificPolygon(deskRect, roomPoly)) return false;
+                if (isRectCollidingWithGlobalObstacles(deskRect)) return false;
+                for (const it of tempItems) {
+                    if (deskRect.x < it.x + it.w && deskRect.x + deskRect.w > it.x && deskRect.y < it.y + it.h && deskRect.y + deskRect.h > it.y) return false;
+                }
+
+                const cw = 400, ch = 400;
+                let cx, cy;
+                const dist = 50; 
+                if (dirKey === 'up') { cx = x + itemW/2 - cw/2; cy = y - dist - ch; }
+                else if (dirKey === 'down') { cx = x + itemW/2 - cw/2; cy = y + itemH + dist; }
+                else if (dirKey === 'left') { cx = x - dist - cw; cy = y + itemH/2 - ch/2; }
+                else if (dirKey === 'right') { cx = x + itemW + dist; cy = y + itemH/2 - ch/2; }
+
+                if (isVert) {
+                     if (dirKey === 'left') { if (cx < b.minX + outerSeatClear) return false; }
+                     else if (dirKey === 'right') { if (cx + cw > b.maxX - outerSeatClear) return false; }
+                } else {
+                    if (dirKey === 'up') { if (cy < b.minY + outerSeatClear) return false; }
+                    else if (dirKey === 'down') { if (cy + ch > b.maxY - outerSeatClear) return false; }
+                }
+
+                const checkRect = {x: cx, y: cy, w: cw, h: ch};
+                if (!isRectInSpecificPolygon(checkRect, roomPoly)) return false;
+                if (isRectCollidingWithGlobalObstacles(checkRect)) return false;
+                for (const it of tempItems) {
+                    if (checkRect.x < it.x + it.w && checkRect.x + checkRect.w > it.x && checkRect.y < it.y + it.h && checkRect.y + checkRect.h > it.y) return false;
+                }
+
+                tempItems.push({ x, y, dir: dirKey, w: itemW, h: itemH, role });
+                return true;
+            };
+            const tryAdd = (x, y, dirKey) => tryAddRaw(x, y, dirKey, eDeskW, eDeskH, 'normal');
+            
+            const applyOff = (val, add) => snapRoom(val + add);
+            const startX = b.minX; const startY = b.minY;
+            
+            // --- LOGIC SPLIT FOR ORIENTATION ---
+            if (!isVert) {
+                // Horizontal (Row-based)
+                // Outer loop: Rows (Y), Inner loop: Cols (X)
+                // Width = deskW, Height = deskH
+                if (layoutType === 'linear') {
+                    const rowCount = Math.max(1, clusterSize);
+                    const stepMain = eDeskW + gapX;
+                    const stepCross = eDeskH + groupGap;
+                    const cols = Math.floor((safeMaxX - safeMinX) / stepMain);
+                    const rows = Math.floor((safeMaxY - safeMinY) / stepCross);
+                    let ox = applyOff(startX, offX); let oy = applyOff(startY, offY);
+                    for(let r = -2; r < rows + 2; r++) {
+                        let cx = ox;
+                        for(let c = 0; c < cols + 5; c++) {
+                            if (c > 0 && c % rowCount === 0) cx += groupSpacing;
+                            tryAdd(cx, oy + r * stepCross, 'down');
+                            cx += stepMain;
+                        }
+                    }
+                } else if (layoutType === 'face') {
+                    const rowCount = Math.max(1, clusterSize);
+                    const stepMain = eDeskW + gapX;
+                    const stepCross = (eDeskH * 2) + groupGap;
+                    const cols = Math.floor((safeMaxX - safeMinX) / stepMain);
+                    const rows = Math.floor((safeMaxY - safeMinY) / stepCross);
+                    let ox = applyOff(startX, offX); let oy = applyOff(startY, offY);
+                    for(let r = -2; r < rows + 2; r++) {
+                        let cx = ox; const by = oy + r * stepCross;
+                        for(let c = 0; c < cols + 5; c++) {
+                            if (c > 0 && c % rowCount === 0) cx += groupSpacing;
+                            tryAdd(cx, by, 'up');
+                            tryAdd(cx, by + eDeskH, 'down');
+                            cx += stepMain;
+                        }
+                    }
+                } else if (layoutType === 'cluster') {
+                     const cCols = Math.ceil(clusterSize/2);
+                     const clusterMainW = cCols * eDeskW + (cCols - 1) * gapX;
+                     const stepMain = clusterMainW + aisleSub;
+                     const stepCross = (eDeskH*2) + groupGap;
+                     const cols = Math.floor((safeMaxX - safeMinX) / stepMain);
+                     const rows = Math.floor((safeMaxY - safeMinY) / stepCross);
+                     let ox = applyOff(startX, offX); let oy = applyOff(startY, offY);
+                     for(let r = -2; r < rows + 2; r++) {
+                        for(let c = -2; c < cols + 2; c++) {
+                            const cx = ox + c * stepMain; const cy = oy + r * stepCross;
+                            for(let i=0; i<clusterSize; i++) {
+                                const isFirstRow = i < cCols; const idx = i % cCols;
+                                const dx = cx + idx * (eDeskW + gapX);
+                                const dy = cy + (isFirstRow ? 0 : eDeskH);
+                                tryAdd(dx, dy, isFirstRow ? 'up' : 'down');
+                            }
+                            if (managerEnabled) {
+                                const mW = managerDeskHBase;
+                                const mH = managerSameSize ? (eDeskH * 2) : managerDeskWBase;
+                                const attach = cfg.managerAttachHorizontal || 'right';
+                                const clusterLeft = cx;
+                                const clusterRight = cx + clusterMainW;
+                                const clusterTop = cy;
+                                const clusterBottom = cy + (eDeskH * 2);
+                                const mx = attach === 'left' ? (clusterLeft - managerGap - mW) : (clusterRight + managerGap);
+                                const my = clusterTop + ((clusterBottom - clusterTop) - mH) / 2;
+                                const mDir = attach === 'left' ? 'right' : 'left';
+                                tryAddRaw(mx, my, mDir, mW, mH, 'manager');
+                            }
+                        }
+                    }
+                }
+            } else {
+                // ** VERTICAL LOGIC (Image 2 Style) **
+                // Outer loop: Cols (X), Inner loop: Rows (Y)
+                // Effectively treating X as "Cross" and Y as "Main"
+                // Width = deskH, Height = deskW
+                
+                if (layoutType === 'linear') {
+                    const rowCount = Math.max(1, clusterSize); // Here rowCount means "how many desks in a vertical strip"
+                    const stepMain = eDeskH + gapX; // Vertical step
+                    const stepCross = eDeskW + groupGap; // Horizontal step (aisle between strips)
+                    
+                    const cols = Math.floor((safeMaxX - safeMinX) / stepCross);
+                    const rows = Math.floor((safeMaxY - safeMinY) / stepMain);
+                    
+                    let ox = applyOff(startX, offX); let oy = applyOff(startY, offY);
+                    
+                    for(let c = -2; c < cols + 2; c++) {
+                        let cy = oy;
+                        for(let r = 0; r < rows + 5; r++) {
+                             if (r > 0 && r % rowCount === 0) cy += groupSpacing;
+                             tryAdd(ox + c * stepCross, cy, 'right'); // Face right by default
+                             cy += stepMain;
+                        }
+                    }
+                } else if (layoutType === 'face') {
+                    const rowCount = Math.max(1, clusterSize);
+                    const stepMain = eDeskH + gapX;
+                    const stepCross = (eDeskW * 2) + groupGap; // Back-to-back width
+                    
+                    const cols = Math.floor((safeMaxX - safeMinX) / stepCross);
+                    const rows = Math.floor((safeMaxY - safeMinY) / stepMain);
+                    
+                    let ox = applyOff(startX, offX); let oy = applyOff(startY, offY);
+                    
+                    for(let c = -2; c < cols + 2; c++) {
+                        let cy = oy;
+                        const bx = ox + c * stepCross;
+                        for(let r = 0; r < rows + 5; r++) {
+                            if (r > 0 && r % rowCount === 0) cy += groupSpacing;
+                            tryAdd(bx, cy, 'left');
+                            tryAdd(bx + eDeskW, cy, 'right');
+                            cy += stepMain;
+                        }
+                    }
+                } else if (layoutType === 'cluster') {
+                     const cRows = Math.ceil(clusterSize/2);
+                     const clusterMainH = cRows * eDeskH + (cRows - 1) * gapX;
+                     const stepMain = clusterMainH + aisleSub;
+                     const stepCross = (eDeskW * 2) + groupGap;
+                     
+                     const cols = Math.floor((safeMaxX - safeMinX) / stepCross);
+                     const rows = Math.floor((safeMaxY - safeMinY) / stepMain);
+                     let ox = applyOff(startX, offX); let oy = applyOff(startY, offY);
+                     
+                     for(let c = -2; c < cols + 2; c++) {
+                        for(let r = -2; r < rows + 2; r++) {
+                            const cx = ox + c * stepCross; const cy = oy + r * stepMain;
+                            for(let i=0; i<clusterSize; i++) {
+                                const isFirstCol = i < cRows; const idx = i % cRows;
+                                const dx = cx + (isFirstCol ? 0 : eDeskW);
+                                const dy = cy + idx * (eDeskH + gapX);
+                                tryAdd(dx, dy, isFirstCol ? 'left' : 'right');
+                            }
+                            if (managerEnabled) {
+                                const mW = managerSameSize ? (eDeskW * 2) : managerDeskWBase;
+                                const mH = managerDeskHBase;
+                                const attach = cfg.managerAttachVertical || 'top';
+                                const clusterLeft = cx;
+                                const clusterRight = cx + (eDeskW * 2);
+                                const clusterTop = cy;
+                                const clusterBottom = cy + clusterMainH;
+                                const mx = clusterLeft + ((clusterRight - clusterLeft) - mW) / 2;
+                                const my = attach === 'top' ? (clusterTop - managerGap - mH) : (clusterBottom + managerGap);
+                                const mDir = attach === 'top' ? 'down' : 'up';
+                                tryAddRaw(mx, my, mDir, mW, mH, 'manager');
+                            }
+                        }
+                    }
+                }
+            }
+
+            return tempItems;
+        };
+
+        // ... Optimization Loop (Simplified for brevity, similar to previous but accounting for steps) ...
+        // For robustness, simply run simulateRoom once with offsets if optimization is heavy, 
+        // or keep the scanning logic. Let's keep scanning.
+        
+        let searchX = isVert ? (eDeskW*2 + groupGap) : (eDeskW + gapX);
+        let searchY = isVert ? (eDeskH + gapX) : (eDeskH + groupGap);
+        
+        let optimalBaseX = 0, optimalBaseY = 0;
+        let maxSeats = -1, bestItems = [];
+        const scanSteps = 5; 
+        const scanSX = Math.max(gridSize, Math.ceil(searchX / scanSteps));
+        const scanSY = Math.max(gridSize, Math.ceil(searchY / scanSteps));
+
+        for(let tx=0; tx<=searchX; tx+=scanSX) {
+            for(let ty=0; ty<=searchY; ty+=scanSY) {
+                const res = simulateRoom(tx, ty);
+                if(res.length > maxSeats) {
+                    maxSeats = res.length; bestItems = res;
+                    optimalBaseX = tx; optimalBaseY = ty;
+                }
+            }
+        }
+        
+        if (layoutOptimizeMode === 'align' && bestItems.length > 0) {
+             let bMinX=Infinity, bMaxX=-Infinity, bMinY=Infinity, bMaxY=-Infinity;
+             bestItems.forEach(it => {
+                 if(it.x < bMinX) bMinX = it.x; if(it.x+it.w > bMaxX) bMaxX = it.x+it.w;
+                 if(it.y < bMinY) bMinY = it.y; if(it.y+it.h > bMaxY) bMaxY = it.y+it.h;
+             });
+             const contentW = bMaxX - bMinX; const contentH = bMaxY - bMinY;
+             const availW = safeMaxX - safeMinX; const availH = safeMaxY - safeMinY;
+             optimalBaseX += (safeMinX + availW/2) - (bMinX + contentW/2);
+             optimalBaseY += (safeMinY + availH/2) - (bMinY + contentH/2);
+        }
+
+        // [PATCH] Wrap large offsets by layout periods to avoid "empty-only" shifts
+        const periodX = (!isVert) ? (eDeskW + gapX) : (eDeskW + groupGap);
+        const periodY = (!isVert) ? (eDeskH + groupGap) : (eDeskH + gapX);
+
+        // [PATCH] Signed pattern offset (0..OFFSET_MAX) where OFFSET_CENTER means 0 shift.
+        // No periodic wrapping: moving the rail continues shifting rather than repeating within one period.
+        const offX = (patternOffsetX ?? OFFSET_CENTER) - OFFSET_CENTER;
+        const offY = (patternOffsetY ?? OFFSET_CENTER) - OFFSET_CENTER;
+
+        const finalX = snap(optimalBaseX + offX);
+        const finalY = snap(optimalBaseY + offY);
+        const roomItems = simulateRoom(finalX, finalY);
+        
+        roomItems.forEach(raw => {
+            const modId = `r${roomIdx}-m${globalCounter++}`;
+            if (removedSet.has(modId)) return;
+            finalItems.push({ type: 'desk', role: raw.role || 'normal', x: raw.x, y: raw.y, w: raw.w, h: raw.h, moduleId: modId });
+            
+            const cw = 400, ch = 400;
+            const dist = 50; 
+            let cx, cy;
+            if (raw.dir === 'up') { cx = raw.x + raw.w/2 - cw/2; cy = raw.y - dist - ch; }
+            else if (raw.dir === 'down') { cx = raw.x + raw.w/2 - cw/2; cy = raw.y + raw.h + dist; }
+            else if (raw.dir === 'left') { cx = raw.x - dist - cw; cy = raw.y + raw.h/2 - ch/2; }
+            else if (raw.dir === 'right') { cx = raw.x + raw.w + dist; cy = raw.y + raw.h/2 - ch/2; }
+            
+            if (!isRectCollidingWithGlobalObstacles({x:cx, y:cy, w:cw, h:ch})) { 
+                 finalItems.push({ type: 'chair', role: raw.role || 'normal', x: cx, y: cy, w: cw, h: ch, dir: raw.dir, moduleId: modId });
+            }
+        });
+    });
+
+    return finalItems;
+}
+
+let rafId = null;
+function requestRecompute() {
+    if (rafId) cancelAnimationFrame(rafId);
+    rafId = requestAnimationFrame(() => {
+        state.items = generateLayout();
+        updateStats();
+        draw();
+        rafId = null;
+    });
+}
+
+function updateStats() {
+    const seats = state.items.filter(i => i.type === 'desk').length;
+    let area = 0;
+    (state.rooms && state.rooms.length ? state.rooms.map(r=>r.poly) : state.boundaryPolygons).forEach(poly => {
+        let a = 0;
+        for(let i=0; i<poly.length; i++) {
+            const j = (i+1) % poly.length;
+            a += poly[i].x * poly[j].y;
+            a -= poly[j].x * poly[i].y;
+        }
+        area += Math.abs(a) / 2;
+    });
+    document.getElementById('stat-seats').innerText = seats;
+    document.getElementById('stat-area').innerText = (area/1e6).toFixed(1) + "㎡";
+    document.getElementById('stat-density').innerText = area > 0 ? ((seats*state.deskW*state.deskH)/area*100).toFixed(1)+"%" : "0%";
+
+    // [MAX SEATS] per-room seat breakdown (desk count)
+    updateMaxSeatsUI();
+}
+
+// ============================================================
+// [MAX SEATS PATCH] Aisle-based maximum seat layout (visual + numbers)
+// ============================================================
+const MIN_AISLE_MM = 800;
+const MIN_CLUSTER_B2B_MM = 1700;
+
+function countDesksByRoom() {
+    const rooms = (state.rooms && state.rooms.length) ? state.rooms : (state.boundaryPolygons || []).map((poly, idx) => ({ id:`room_${idx+1}`, poly }));
+    const counts = {};
+    for (const r of rooms) counts[r.id] = 0;
+
+    const desks = state.items.filter(i => i.type === 'desk');
+    for (const d of desks) {
+        const cx = d.x + d.w/2;
+        const cy = d.y + d.h/2;
+        for (const r of rooms) {
+            if (r.poly && r.poly.length >= 3 && isPointInPolygon({x:cx, y:cy}, r.poly)) { counts[r.id]++; break; }
+        }
+    }
+    return counts;
+}
+
+function updateMaxSeatsUI() {
+    const listEl = document.getElementById('maxSeats-list');
+    const activeEl = document.getElementById('maxSeats-active');
+    if (!listEl || !activeEl) return;
+
+    const counts = countDesksByRoom();
+    const roomIds = Object.keys(counts);
+
+    // Active
+    const activeId = state.activeRoomId || (roomIds[0] || null);
+    activeEl.textContent = (activeId && typeof counts[activeId] !== 'undefined') ? String(counts[activeId]) : '-';
+
+    // List
+    if (!roomIds.length) {
+        listEl.textContent = '(Room 없음)';
+        return;
+    }
+    const lines = roomIds.map(rid => {
+        const label = rid.replace('room_','Room ');
+        const v = counts[rid] ?? 0;
+        return `${label}: ${v}`;
+    });
+    listEl.textContent = lines.join('\n');
+}
+
+function applyMaxSeatsLayout() {
+    pushHistory();
+
+    const targetRoomIds = state.allRoomsApply ? Object.keys(state.roomConfigs) : [state.activeRoomId].filter(Boolean);
+    if (!targetRoomIds.length) return;
+
+    for (const rid of targetRoomIds) {
+        const cfg = { ...(state.roomConfigs[rid] || cloneCfgFromState()) };
+
+        // Force minimum aisle rules (maximize seats under constraints by minimizing gaps to the minimums)
+        cfg.layoutOptimizeMode = 'seat';
+
+        // General minimum aisle spacing
+        cfg.gapX = MIN_AISLE_MM;             // desk-to-desk in main direction
+        cfg.groupSpacing = MIN_AISLE_MM;     // extra spacing after row groups (linear/face)
+        cfg.aisleSub = MIN_AISLE_MM;         // cluster-to-cluster spacing
+
+        // Cross/row spacing depending on type
+        if (cfg.layoutType === 'cluster') {
+            cfg.groupGap = Math.max(MIN_CLUSTER_B2B_MM, MIN_AISLE_MM); // back-to-back min
+        } else {
+            cfg.groupGap = MIN_AISLE_MM;
+        }
+
+        state.roomConfigs[rid] = cfg;
+    }
+
+    // Re-apply active room cfg to state (so UI sliders reflect the new values)
+    if (state.activeRoomId && state.roomConfigs[state.activeRoomId]) {
+        applyCfgToState(state.roomConfigs[state.activeRoomId]);
+    }
+    updateUIControls();
+    requestRecompute();
+}
+
+/** 3. RENDERING */
+const canvas = document.getElementById('canvas');
+const ctx = canvas.getContext('2d', { alpha: false });
+const mainEl = document.getElementById('main');
+
+function resize() {
+    if (!canvas || !mainEl) return;
+
+    const cssW = Math.max(1, mainEl.clientWidth);
+    const cssH = Math.max(1, mainEl.clientHeight);
+    state._cssW = cssW;
+    state._cssH = cssH;
+
+    canvas.style.width = cssW + "px";
+    canvas.style.height = cssH + "px";
+
+    const dpr = window.devicePixelRatio || 1;
+    state._dpr = dpr;
+
+    const targetW = Math.floor(cssW * dpr);
+    const targetH = Math.floor(cssH * dpr);
+
+    if (canvas.width !== targetW || canvas.height !== targetH) {
+        canvas.width = targetW;
+        canvas.height = targetH;
+    }
+
+    fitCameraToContent();
+    requestRecompute();
+}
+
+function getWorldPos(e) {
+    const rect = canvas.getBoundingClientRect();
+    const x = e.clientX - rect.left;
+    const y = e.clientY - rect.top;
+    return {
+        x: (x - state.panX) / state.scale,
+        y: (y - state.panY) / state.scale,
+        screenX: x, screenY: y
+    };
+}
+
+function drawHandle(x, y, size, color) {
+    ctx.fillStyle = color;
+    ctx.fillRect(x - size/2, y - size/2, size, size);
+    ctx.strokeRect(x - size/2, y - size/2, size, size);
+}
+
+function draw() {
+    // Background in device pixels
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    ctx.fillStyle = state.viewMode === 3 ? '#fff' : '#e5e7eb';
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+    // World transform (CSS pan + world scale) with HiDPI
+    const dpr = state._dpr || 1;
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    ctx.translate(state.panX, state.panY);
+    ctx.scale(state.scale, state.scale);
+
+
+    // Grid & Floor
+    if (state.viewMode !== 3) {
+        ctx.lineWidth = 1/state.scale;
+        ctx.fillStyle = '#ffffff';
+        ctx.shadowColor = 'rgba(0,0,0,0.1)'; ctx.shadowBlur = 20;
+        (state.rooms && state.rooms.length ? state.rooms.map(r=>r.poly) : state.boundaryPolygons).forEach(poly => {
+            if(poly.length < 2) return;
+            ctx.beginPath();
+            ctx.moveTo(poly[0].x, poly[0].y);
+            for(let i=1; i<poly.length; i++) ctx.lineTo(poly[i].x, poly[i].y);
+            ctx.closePath();
+            ctx.fill();
+        });
+        ctx.shadowBlur = 0;
+        ctx.save(); ctx.clip(); 
+        const s = state.gridSize;
+        let minX=Infinity, maxX=-Infinity, minY=Infinity, maxY=-Infinity;
+        (state.rooms && state.rooms.length ? state.rooms.map(r=>r.poly) : state.boundaryPolygons).forEach(poly => {
+            const b = getPolygonBounds(poly);
+            minX = Math.min(minX, b.minX); maxX = Math.max(maxX, b.maxX);
+            minY = Math.min(minY, b.minY); maxY = Math.max(maxY, b.maxY);
+        });
+        if(minX === Infinity) { minX=0; maxX=15000; minY=0; maxY=10000; }
+        ctx.beginPath(); ctx.strokeStyle = '#f0f0f0';
+        for(let x=Math.floor(minX/s)*s; x<=maxX; x+=s) { ctx.moveTo(x,minY); ctx.lineTo(x, maxY); }
+        for(let y=Math.floor(minY/s)*s; y<=maxY; y+=s) { ctx.moveTo(minX,y); ctx.lineTo(maxX, y); }
+        ctx.stroke();
+        ctx.restore();
+    }
+    
+    // Boundaries (Active Room Highlight)
+    ctx.lineJoin = 'round';
+    state.rooms.forEach(room => {
+        const poly = room.poly;
+        if(!poly || poly.length < 2) return;
+        const isActive = (room.id === state.activeRoomId);
+        ctx.strokeStyle = isActive ? '#ef4444' : '#6b7280';
+        ctx.lineWidth = isActive ? (state.viewMode === 3 ? 20 : 50) : (state.viewMode === 3 ? 12 : 25);
+        ctx.beginPath();
+        ctx.moveTo(poly[0].x, poly[0].y);
+        for(let i=1; i<poly.length; i++) ctx.lineTo(poly[i].x, poly[i].y);
+        ctx.closePath();
+        ctx.stroke();
+    });
+
+    const drawRectObject = (obj, color, selColor, isSelected) => {
+        ctx.save();
+        if(state.viewMode === 3) {
+            ctx.strokeStyle = '#000'; ctx.lineWidth = 5; ctx.strokeRect(obj.x, obj.y, obj.w, obj.h);
+        } else {
+            ctx.fillStyle = color;
+            ctx.strokeStyle = isSelected ? selColor : color.replace('0.1', '1.0').replace('0.15', '1.0');
+            ctx.lineWidth = isSelected ? 30 : 10;
+            ctx.fillRect(obj.x, obj.y, obj.w, obj.h);
+            ctx.strokeRect(obj.x, obj.y, obj.w, obj.h);
+            if(isSelected && state.selection && state.selection.type === 'aisle') {
+                const handleSize = 10 / state.scale;
+                ctx.lineWidth = 2 / state.scale;
+                ctx.strokeStyle = '#000';
+                drawHandle(obj.x, obj.y, handleSize, '#fff'); 
+                drawHandle(obj.x + obj.w, obj.y, handleSize, '#fff'); 
+                drawHandle(obj.x + obj.w, obj.y + obj.h, handleSize, '#fff'); 
+                drawHandle(obj.x, obj.y + obj.h, handleSize, '#fff'); 
+            }
+        }
+        ctx.restore();
+    };
+
+    // DXF Blocks
+    ctx.fillStyle = 'rgba(239, 68, 68, 0.1)';
+    ctx.strokeStyle = '#ef4444';
+    ctx.lineWidth = 10;
+    state.dxfBlocks.forEach(poly => {
+        ctx.beginPath();
+        ctx.moveTo(poly[0].x, poly[0].y);
+        for(let i=1; i<poly.length; i++) ctx.lineTo(poly[i].x, poly[i].y);
+        ctx.closePath();
+        ctx.fill(); ctx.stroke();
+    });
+
+    // Obstacles
+    for(const b of state.userBlocks) {
+        const isSel = state.selection && state.selection.type === 'block' && state.selection.id === b.id;
+        drawRectObject(b, 'rgba(239, 68, 68, 0.1)', '#dc2626', isSel);
+    }
+    for(const a of state.aisles) {
+        const isSel = state.selection && state.selection.type === 'aisle' && state.selection.id === a.id;
+        drawRectObject(a, 'rgba(34, 197, 94, 0.15)', '#16a34a', isSel);
+    }
+    
+    if(state.isDrawingAisle && state.drawingAisleCurrent) {
+        const {x, y, w, h} = state.drawingAisleCurrent;
+        ctx.save(); ctx.strokeStyle = '#2563eb'; ctx.lineWidth = 20; ctx.setLineDash([50, 50]);
+        ctx.strokeRect(x, y, w, h); ctx.fillStyle = 'rgba(37, 99, 235, 0.1)'; ctx.fillRect(x, y, w, h); ctx.restore();
+    }
+
+    // Items
+    for(const item of state.items) {
+        const isSelMod = state.selection && state.selection.type === 'module' && state.selection.id === item.moduleId;
+        if(item.type === 'chair') {
+            if(state.viewMode === 3) {
+                ctx.strokeStyle = '#999'; ctx.lineWidth = 2;
+                drawRR(ctx, item.x, item.y, item.w, item.h, 50); ctx.stroke();
+            } else {
+                ctx.fillStyle = (item.role === 'manager') ? '#f59e0b' : '#9ca3af'; drawRR(ctx, item.x, item.y, item.w, item.h, 100); ctx.fill();
+                ctx.fillStyle = '#6b7280';
+                let bx=item.x, by=item.y, bw=item.w, bh=100;
+                if (item.dir === 'up') { by = item.y + item.h - 100; }
+                else if (item.dir === 'down') { by = item.y; }
+                else if (item.dir === 'left') { bx = item.x + item.w - 100; bw = 100; bh = item.h; }
+                else if (item.dir === 'right') { bx = item.x; bw = 100; bh = item.h; }
+                ctx.fillRect(bx, by, bw, bh);
+            }
+            if(isSelMod) { ctx.strokeStyle = '#2563eb'; ctx.lineWidth = 5; ctx.stroke(); }
+        }
+    }
+    for(const item of state.items) {
+        const isSelMod = state.selection && state.selection.type === 'module' && state.selection.id === item.moduleId;
+        if(item.type === 'desk') {
+            if(state.viewMode === 3) {
+                ctx.strokeStyle = '#000'; ctx.lineWidth = 3; ctx.strokeRect(item.x, item.y, item.w, item.h);
+            } else {
+                ctx.fillStyle = (item.role === 'manager') ? '#fef3c7' : '#eff6ff'; ctx.strokeStyle = isSelMod ? '#2563eb' : ((item.role === 'manager') ? '#f59e0b' : '#bfdbfe'); 
+                ctx.lineWidth = isSelMod ? 8 : 10;
+                ctx.fillRect(item.x, item.y, item.w, item.h); ctx.strokeRect(item.x, item.y, item.w, item.h);
+            }
+        }
+    }
+
+    // --- CAD DIMENSIONING ---
+    if(state.viewMode === 2) {
+        const targetScreenSize = 14; 
+        const worldFontSize = Math.max(12 / state.scale, Math.min(32 / state.scale, targetScreenSize / state.scale));
+        const lineWidthWorld = Math.max(1 / state.scale, Math.min(3 / state.scale, 50)); 
+
+        ctx.font = `${worldFontSize}px sans-serif`; 
+        ctx.textAlign = 'center'; 
+        ctx.textBaseline = 'middle';
+        
+        const drawDim = (x1, y1, x2, y2, val, offset=0) => {
+            if(val <= 10) return;
+            val = Math.round(val);
+            ctx.lineWidth = lineWidthWorld;
+            ctx.strokeStyle = '#333';
+            ctx.fillStyle = '#000';
+
+            const dx = x2 - x1; const dy = y2 - y1;
+            const len = Math.sqrt(dx*dx + dy*dy);
+            if(len === 0) return;
+            const ux = dx/len; const uy = dy/len;
+            const px = -uy; const py = ux;
+            const sx = x1 + px*offset, sy = y1 + py*offset;
+            const ex = x2 + px*offset, ey = y2 + py*offset;
+
+            ctx.beginPath();
+            ctx.moveTo(sx, sy); ctx.lineTo(ex, ey);
+            ctx.stroke();
+
+            const extLen = worldFontSize * 0.4;
+            ctx.beginPath();
+            ctx.moveTo(sx + px*extLen, sy + py*extLen); ctx.lineTo(sx - px*extLen, sy - py*extLen);
+            ctx.moveTo(ex + px*extLen, ey + py*extLen); ctx.lineTo(ex - px*extLen, ey - py*extLen);
+            ctx.stroke();
+
+            const midX = (sx + ex) / 2; const midY = (sy + ey) / 2;
+            const txtOff = worldFontSize * 0.6;
+            ctx.save();
+            ctx.translate(midX + px*txtOff, midY + py*txtOff);
+            ctx.fillText(val, 0, 0);
+            ctx.restore();
+        };
+
+        const desks = state.items.filter(i => i.type === 'desk');
+        desks.forEach(d => {
+            let roomPoly = null;
+            for(const poly of state.boundaryPolygons) {
+                if(isPointInPolygon({x: d.x+d.w/2, y: d.y+d.h/2}, poly)) { roomPoly = poly; break; }
+            }
+            if(!roomPoly) return;
+            const b = getPolygonBounds(roomPoly);
+            
+            // Wall Distances
+            drawDim(d.x+d.w/2, d.y, d.x+d.w/2, b.minY, d.y - b.minY);
+            drawDim(d.x+d.w/2, d.y+d.h, d.x+d.w/2, b.maxY, b.maxY - (d.y+d.h));
+            drawDim(d.x, d.y+d.h/2, b.minX, d.y+d.h/2, d.x - b.minX);
+            drawDim(d.x+d.w, d.y+d.h/2, b.maxX, d.y+d.h/2, b.maxX - (d.x+d.w));
+        });
+
+        // Desk-to-Desk Gaps
+        desks.forEach(d1 => {
+            // Right Neighbor
+            let nearestRight = null, minRdist = Infinity;
+            desks.forEach(d2 => {
+                if (d2 === d1) return;
+                if (d2.x > d1.x) { 
+                    if (d2.y < d1.y + d1.h && d2.y + d2.h > d1.y) {
+                        const dist = d2.x - (d1.x + d1.w);
+                        if (dist >= 0 && dist < minRdist) { minRdist = dist; nearestRight = d2; }
+                    }
+                }
+            });
+            if(nearestRight) drawDim(d1.x+d1.w, d1.y+d1.h/2, nearestRight.x, nearestRight.y+nearestRight.h/2, minRdist);
+
+            // Bottom Neighbor
+            let nearestBottom = null, minBdist = Infinity;
+            desks.forEach(d2 => {
+                if (d2 === d1) return;
+                if (d2.y > d1.y) { 
+                    if (d2.x < d1.x + d1.w && d2.x + d2.w > d1.x) {
+                        const dist = d2.y - (d1.y + d1.h);
+                        if (dist >= 0 && dist < minBdist) { minBdist = dist; nearestBottom = d2; }
+                    }
+                }
+            });
+            if(nearestBottom) drawDim(d1.x+d1.w/2, d1.y+d1.h, nearestBottom.x+nearestBottom.w/2, nearestBottom.y, minBdist);
+        });
+        
+        // Obstacle Dimensions
+        [...state.aisles, ...state.userBlocks].forEach(obj => {
+             drawDim(obj.x, obj.y - 100, obj.x + obj.w, obj.y - 100, obj.w);
+             drawDim(obj.x + obj.w + 100, obj.y, obj.x + obj.w + 100, obj.y + obj.h, obj.h);
+        });
+    }
+
+    ctx.setTransform(1,0,0,1,0,0);
+
+}
+
+/** 4. INTERACTION */
+function getHitObject(x, y) {
+    if(state.selection && state.selection.type === 'aisle') {
+        const a = state.aisles.find(i => i.id === state.selection.id);
+        if(a) {
+            const handleSize = 10 / state.scale + 100;
+            const corners = [
+                { id:0, x:a.x, y:a.y }, { id:1, x:a.x+a.w, y:a.y }, 
+                { id:2, x:a.x+a.w, y:a.y+a.h }, { id:3, x:a.x, y:a.y+a.h }
+            ];
+            for(let c of corners) {
+                if(x >= c.x - handleSize && x <= c.x + handleSize && y >= c.y - handleSize && y <= c.y + handleSize) {
+                    return { type: 'handle', id: c.id, parent: a };
+                }
+            }
+        }
+    }
+    for(let i=state.userBlocks.length-1; i>=0; i--) {
+        const b = state.userBlocks[i];
+        if(x >= b.x && x <= b.x + b.w && y >= b.y && y <= b.y + b.h) return { type: 'block', id: b.id, obj: b };
+    }
+    for(let i=state.aisles.length-1; i>=0; i--) {
+        const a = state.aisles[i];
+        if(x >= a.x && x <= a.x + a.w && y >= a.y && y <= a.y + a.h) return { type: 'aisle', id: a.id, obj: a };
+    }
+    for(let i=state.items.length-1; i>=0; i--) {
+        const item = state.items[i];
+        if(x >= item.x && x <= item.x + item.w && y >= item.y && y <= item.y + item.h) return { type: 'module', id: item.moduleId };
+    }
+    return null;
+}
+
+canvas.addEventListener('wheel', e => {
+    if (!e.ctrlKey) return;
+    e.preventDefault();
+    const factor = Math.exp((e.deltaY < 0 ? 1 : -1) * 0.1);
+    const pos = getWorldPos(e);
+    const newScale = state.scale * factor;
+    if(newScale < 0.005 || newScale > 20) return;
+    state.panX = e.clientX - pos.screenX * factor; 
+    state.panY = e.clientY - pos.screenY * factor;
+    // Actually, simple zoom to cursor:
+    // panX_new = mouseX - (mouseX - panX) * factor
+    // Correct logic used in previous:
+    const rect = canvas.getBoundingClientRect();
+    const mx = e.clientX - rect.left;
+    const my = e.clientY - rect.top;
+    state.panX = mx - (mx - state.panX) * factor;
+    state.panY = my - (my - state.panY) * factor;
+    state.scale = newScale;
+    draw();
+}, { passive: false });
+
+canvas.addEventListener('mousedown', e => {
+    e.preventDefault(); mainEl.focus();
+    const pos = getWorldPos(e);
+    if(state.isDrawingAisle) {
+        state.drawingAisleStart = { x: snap(pos.x), y: snap(pos.y) };
+        state.drawingAisleCurrent = { x: state.drawingAisleStart.x, y: state.drawingAisleStart.y, w:0, h:0 };
+        return;
+    }
+    const hit = getHitObject(pos.x, pos.y);
+    if(hit) {
+        if(hit.type === 'handle') {
+            state.isDragging = true; state.dragMode = 'resize'; state.resizeHandle = hit.id; state.dragOriginalPos = { ...hit.parent };
+        } else {
+            state.selection = hit;
+            if(hit.type === 'block' || hit.type === 'aisle') {
+                state.isDragging = true; state.dragMode = 'move';
+                state.dragStartWorld = { x: pos.x, y: pos.y }; state.dragOriginalPos = { x: hit.obj.x, y: hit.obj.y };
+            }
+        }
+    } else {
+        // [MULTI-ROOM] click empty space: change active room if clicked inside another room
+        const rid = detectRoomIdAtPoint(pos.x, pos.y);
+        if (rid && rid !== state.activeRoomId) {
+            state.selection = null;
+            setActiveRoom(rid);
+            // do not start panning on room switch click
+            return;
+        }
+        state.selection = null;
+        state.isPanning = true;
+        state.dragStartWorld = { x: e.clientX, y: e.clientY };
+    }
+    draw();
+});
+
+canvas.addEventListener('mousemove', e => {
+    const pos = getWorldPos(e);
+    if(state.isDrawingAisle && state.drawingAisleStart) {
+        const cx = snap(pos.x), cy = snap(pos.y);
+        state.drawingAisleCurrent = { 
+            x: Math.min(state.drawingAisleStart.x, cx), y: Math.min(state.drawingAisleStart.y, cy),
+            w: Math.abs(cx - state.drawingAisleStart.x), h: Math.abs(cy - state.drawingAisleStart.y)
+        };
+        draw(); return;
+    }
+    if(state.isDragging && state.selection) {
+        if(state.dragMode === 'move') {
+            const dx = pos.x - state.dragStartWorld.x; const dy = pos.y - state.dragStartWorld.y;
+            const target = (state.selection.type === 'block') ? state.userBlocks.find(b=>b.id===state.selection.id) : state.aisles.find(a=>a.id===state.selection.id);
+            if(target) { target.x = snap(state.dragOriginalPos.x + dx); target.y = snap(state.dragOriginalPos.y + dy); draw(); }
+        } else if(state.dragMode === 'resize') {
+            const target = state.aisles.find(a => a.id === state.selection.id);
+            if(target) {
+                const orig = state.dragOriginalPos; const mx = snap(pos.x); const my = snap(pos.y);
+                if(state.resizeHandle === 0) { target.x = Math.min(mx, orig.x+orig.w-100); target.y = Math.min(my, orig.y+orig.h-100); target.w = (orig.x+orig.w)-target.x; target.h = (orig.y+orig.h)-target.y; }
+                else if(state.resizeHandle === 1) { target.y = Math.min(my, orig.y+orig.h-100); target.w = Math.max(100, mx-orig.x); target.h = (orig.y+orig.h)-target.y; }
+                else if(state.resizeHandle === 2) { target.w = Math.max(100, mx-orig.x); target.h = Math.max(100, my-orig.y); }
+                else if(state.resizeHandle === 3) { target.x = Math.min(mx, orig.x+orig.w-100); target.w = (orig.x+orig.w)-target.x; target.h = Math.max(100, my-orig.y); }
+                draw();
+            }
+        }
+    } else if (state.isPanning) {
+        state.panX += e.clientX - state.dragStartWorld.x; state.panY += e.clientY - state.dragStartWorld.y;
+        state.dragStartWorld = { x: e.clientX, y: e.clientY }; draw();
+    }
+});
+
+canvas.addEventListener('mouseup', e => {
+    if(state.isDrawingAisle && state.drawingAisleStart) {
+        if(state.drawingAisleCurrent.w > 0 && state.drawingAisleCurrent.h > 0) {
+            pushHistory(); state.aisles.push({ ...state.drawingAisleCurrent, id: Date.now() });
+            state.selection = { type: 'aisle', id: state.aisles[state.aisles.length-1].id };
+            requestRecompute();
+        }
+        state.drawingAisleStart = null; toggleDrawingMode(); return;
+    }
+    if(state.isDragging) { pushHistory(); requestRecompute(); }
+    state.isDragging = false; state.isPanning = false; state.dragMode = null; state.resizeHandle = null; draw();
+});
+
+// Other Listeners
+Object.keys(inputMap).forEach(id => {
+    const el = document.getElementById(id);
+    const key = inputMap[id];
+    if(el) {
+        el.value = state[key];
+        el.addEventListener('mousedown', () => pushHistory());
+        el.addEventListener('input', e => {
+            state[key] = (id === 'inp-layoutType') ? e.target.value : parseFloat(e.target.value);
+            const d = document.getElementById('val-'+key); if(d) d.innerText = state[key];
+            if(id === 'inp-layoutType') updateDynamicPanel();
+
+            // [MULTI-ROOM] persist to room config(s)
+            if (CONFIG_KEYS.includes(key)) {
+                if (state.allRoomsApply) {
+                    for (const rid of Object.keys(state.roomConfigs)) state.roomConfigs[rid][key] = state[key];
+                } else if (state.activeRoomId && state.roomConfigs[state.activeRoomId]) {
+                    state.roomConfigs[state.activeRoomId][key] = state[key];
+                }
+            }
+
+            requestRecompute();
+        });
+        if(el.tagName === 'SELECT') el.addEventListener('change', () => { pushHistory(); updateDynamicPanel(); requestRecompute(); });
+    }
+});
+
+// [MULTI-ROOM] room selection UI handlers
+(() => {
+    const roomSel = document.getElementById('inp-activeRoom');
+    if (roomSel) roomSel.addEventListener('change', (e) => setActiveRoom(e.target.value));
+    const allChk = document.getElementById('inp-allRoomsApply');
+    if (allChk) allChk.addEventListener('change', (e) => {
+        state.allRoomsApply = !!e.target.checked;
+        updateUIControls();
+    });
+})();
+
+// [MANAGER] dedicated controls
+(() => {
+    const me = document.getElementById('inp-managerEnabled');
+    if (me) me.addEventListener('change', (e) => {
+        pushHistory();
+        state.managerEnabled = !!e.target.checked;
+        if (state.allRoomsApply) {
+            for (const rid of Object.keys(state.roomConfigs)) state.roomConfigs[rid].managerEnabled = state.managerEnabled;
+        } else if (state.activeRoomId && state.roomConfigs[state.activeRoomId]) {
+            state.roomConfigs[state.activeRoomId].managerEnabled = state.managerEnabled;
+        }
+        updateUIControls();
+        requestRecompute();
+    });
+    const ms = document.getElementById('inp-managerSameSize');
+    if (ms) ms.addEventListener('change', (e) => {
+        pushHistory();
+        state.managerSameSize = !!e.target.checked;
+        if (state.allRoomsApply) {
+            for (const rid of Object.keys(state.roomConfigs)) state.roomConfigs[rid].managerSameSize = state.managerSameSize;
+        } else if (state.activeRoomId && state.roomConfigs[state.activeRoomId]) {
+            state.roomConfigs[state.activeRoomId].managerSameSize = state.managerSameSize;
+        }
+        updateUIControls();
+        requestRecompute();
+    });
+})();
+
+function toggleDrawingMode() {
+    state.isDrawingAisle = !state.isDrawingAisle;
+    state.drawingAisleStart = null; state.drawingAisleCurrent = null; state.selection = null;
+    updateUIControls(); draw();
+}
+function addBlock() {
+    pushHistory();
+    const w = parseFloat(document.getElementById('inp-blockW').value);
+    const h = parseFloat(document.getElementById('inp-blockH').value);
+    const x = snap(-state.panX/state.scale + canvas.width/2/state.scale - w/2);
+    const y = snap(-state.panY/state.scale + canvas.height/2/state.scale - h/2);
+    const b = { id: Date.now(), x, y, w, h };
+    state.userBlocks.push(b); state.selection = { type: 'block', id: b.id }; requestRecompute();
+}
+function deleteSelected() {
+    if(!state.selection) return;
+    pushHistory();
+    if(state.selection.type === 'block') state.userBlocks = state.userBlocks.filter(b => b.id !== state.selection.id);
+    if(state.selection.type === 'aisle') state.aisles = state.aisles.filter(a => a.id !== state.selection.id);
+    if(state.selection.type === 'module') state.removedModuleIds.push(state.selection.id);
+    state.selection = null; requestRecompute();
+}
+function clearAllAisles() { if(confirm('삭제?')) { pushHistory(); state.aisles = []; requestRecompute(); } }
+function setViewMode(m) { state.viewMode = m; document.querySelectorAll('.view-btn').forEach(b=>b.classList.remove('active')); const bm=document.getElementById('btn-mode-'+m); if(bm) bm.classList.add('active'); draw(); }
+function setOptimizeMode(mode) { pushHistory(); state.layoutOptimizeMode = mode; updateUIControls(); requestRecompute(); }
+function setOrientation(mode) {
+    pushHistory();
+    state.layoutOrientation = mode;
+
+    // [MULTI-ROOM] persist to room config(s) so generateLayout() picks it up
+    if (state.allRoomsApply) {
+        for (const rid of Object.keys(state.roomConfigs)) {
+            state.roomConfigs[rid].layoutOrientation = mode;
+        }
+    } else if (state.activeRoomId && state.roomConfigs[state.activeRoomId]) {
+        state.roomConfigs[state.activeRoomId].layoutOrientation = mode;
+    }
+
+    updateUIControls();
+    requestRecompute();
+}
+function applyPreset(t) {
+    pushHistory();
+    state.deskW = 1400; state.deskH = 700; state.voidRatio = 0; state.patternOffsetX = 0; state.patternOffsetY = 0;
+    switch(t) {
+        case 'linear': state.layoutType='linear'; state.gapX=20; state.groupGap=1200; state.groupSpacing=100; state.clusterSize=4; break;
+        case 'face': state.layoutType='face'; state.gapX=20; state.groupGap=1500; state.groupSpacing=100; state.clusterSize=4; break;
+        case 'cluster4': state.layoutType='cluster'; state.clusterSize=4; state.aisleSub=1000; state.groupGap=1500; break;
+        case 'cluster6': state.layoutType='cluster'; state.clusterSize=6; state.aisleSub=1000; state.groupGap=1500; break;
+        case 'focus': state.layoutType='linear'; state.gapX=0; state.deskH=800; state.deskW=1200; state.groupGap=1200; state.clusterSize=6; break;
+        case 'void': state.layoutType='cluster'; state.clusterSize=4; state.voidRatio=0.3; break;
+    }
+    
+    // [MULTI-ROOM] persist preset to room config(s)
+    if (state.allRoomsApply) {
+        for (const rid of Object.keys(state.roomConfigs)) state.roomConfigs[rid] = cloneCfgFromState();
+    } else if (state.activeRoomId && state.roomConfigs[state.activeRoomId]) {
+        state.roomConfigs[state.activeRoomId] = cloneCfgFromState();
+    }
+updateUIControls(); requestRecompute();
+}
+function exportJSON() {
+    const data = { meta: { date: new Date().toISOString() }, config: state };
+    const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob); a.download = 'office_layout.json'; a.click();
+}
+
+// --- DXF coordinate transform helpers (Canvas world <-> original CAD) ---
+// DXF import normalizes to Canvas-world millimeters and flips Y for screen coordinates.
+// To export DXF in original CAD orientation, invert the normalization here.
+function worldToCad(pt) {
+  const t = state.dxfTransform;
+  if (!t || !t.scaleFactor) return { x: pt.x, y: pt.y };
+  const sf = t.scaleFactor;
+  const cadX = pt.x / sf + t.bMinX;
+  const cadY = t.flippedY ? (t.bMaxY - pt.y / sf) : (pt.y / sf + t.bMinY);
+  return { x: cadX, y: cadY };
+}
+
+function exportDXF() {
+    const pair = (code, value) => `  ${code}\n${value}\n`;
+
+    // ═══════════════════════════════════════════════════════════════
+    // UFFIA 출력 구조
+    //   책상 상판·파티션·서랍·손잡이 → 인라인 엔티티 (세계좌표 직접 계산)
+    //   의자만 UFFIA_CHAIR 블록 INSERT (항상 실물 1:1, 스케일 1.0 고정)
+    //
+    // 책상 로컬 좌표계 (방향별 tw 함수):
+    //   along (a) : 파티션 좌측 끝부터 책상 길이 방향
+    //   perp  (p) : 파티션 쪽에서 의자 쪽으로 (책상 깊이 방향, 양수=안쪽)
+    //   파티션은 perp<0 쪽으로 돌출, 좌우 파티션은 along<0 / along>len 쪽에 위치
+    // ═══════════════════════════════════════════════════════════════
+    const UFFIA_W = 1400;    // 표준 블록 기준 폭 (의자 위치 계산용)
+    const CHAIR_NAME = 'UFFIA_CHAIR';
+
+    // 체어 로컬 좌표(Y-up)를 블록 좌표(Y-up)로 변환
+    // INSERT(129614.28, -264978.56) rot=90°CCW, 블록은 Y-up 기준
+    const cPt = (lx, ly) => [-ly - 6041.362705, lx - 148923.697029];
+
+    // 체어 LINE 원본 좌표 57개 [x1,y1,x2,y2] (체어 블록 Y-up 로컬)
+    const RAW_CHAIR_LINES = [
+      [147926.412787,-6906.631893,148031.916597,-6871.877734],
+      [148031.397456,-6462.738757,147926.412786,-6426.42212],
+      [147986.397492,-6886.872246,147994.387246,-6952.073349],
+      [147994.387246,-6952.073349,148057.663813,-6966.418318],
+      [147995.431315,-6883.896402,148000.885429,-6934.871473],
+      [148000.885429,-6934.871473,148058.257359,-6936.133473],
+      [148038.074983,-6889.836366,148024.948318,-6935.40078],
+      [148018.565979,-6957.554733,148013.332871,-6975.719552],
+      [148042.16404,-6985.030902,148049.075213,-6964.471259],
+      [148060.990299,-6929.025773,148073.471547,-6891.896046],
+      [148013.416503,-6962.996551,147994.875484,-7020.059942],
+      [147994.875484,-7020.059942,148030.540103,-7031.64808],
+      [148030.540103,-7031.64808,148049.081123,-6974.584689],
+      [148049.081123,-6974.584689,148046.010897,-6973.587112],
+      [148016.691668,-6964.060717,148013.416503,-6962.996551],
+      [147991.01814,-7007.661116,148003.007999,-6970.760123],
+      [148040.948607,-7023.884508,148052.938467,-6986.983515],
+      [148286.481674,-6980.240668,148286.481674,-6941.592396],
+      [148261.081674,-6916.192396,148083.063813,-6916.192396],
+      [148057.663813,-6941.592396,148057.663813,-6968.331986],
+      [148081.368444,-6993.675343,148259.386305,-7005.584025],
+      [147995.803687,-6887.376654,148359.552839,-6908.542746],
+      [148366.305508,-6424.669955,147995.837173,-6445.364363],
+      [147986.281054,-6447.131945,147994.387246,-6380.980634],
+      [147994.387246,-6380.980634,148057.663813,-6366.635666],
+      [147995.313729,-6450.256557,148000.885429,-6398.18251],
+      [148000.885429,-6398.18251,148058.257359,-6396.92051],
+      [148038.074983,-6443.217617,148024.948318,-6397.653203],
+      [148018.565979,-6375.49925,148013.332871,-6357.334431],
+      [148042.16404,-6348.023082,148049.075213,-6368.582724],
+      [148060.990299,-6404.02821,148073.471547,-6441.157937],
+      [148013.416503,-6370.057432,147994.875484,-6312.994041],
+      [147994.875484,-6312.994041,148030.540103,-6301.405904],
+      [148030.540103,-6301.405904,148049.081123,-6358.469295],
+      [148049.081123,-6358.469295,148046.010897,-6359.466872],
+      [148016.691668,-6368.993267,148013.416503,-6370.057432],
+      [147991.01814,-6325.392868,148003.007999,-6362.29386],
+      [148040.948607,-6309.169476,148052.938467,-6346.070468],
+      [148286.481674,-6352.813315,148286.481674,-6391.461587],
+      [148261.081674,-6416.861587,148083.063813,-6416.861587],
+      [148057.663813,-6391.461587,148057.663813,-6364.721997],
+      [148081.368444,-6339.378641,148259.386305,-6327.469958],
+      [148031.916597,-6871.877734,148282.60731,-6889.816105],
+      [148282.60731,-6443.237907,148031.397456,-6462.738757],
+      [147838.820601,-6682.089387,147799.750644,-6681.676528],
+      [147799.750644,-6651.377485,147838.931552,-6650.963454],
+      [147811.822009,-6681.804088,147811.822009,-6685.027008],
+      [147811.822009,-6685.027008,147751.852296,-6685.027008],
+      [147751.852296,-6685.027008,147751.852296,-6647.994304],
+      [147751.852296,-6647.994304,147811.822009,-6647.994304],
+      [147811.822009,-6647.994304,147811.822009,-6651.249925],
+      [147756.82308,-6685.027008,147756.82308,-6688.027008],
+      [147762.42308,-6693.027008,147801.92308,-6693.025987],
+      [147806.82308,-6688.027008,147806.82308,-6685.027008],
+      [147756.82308,-6647.994304,147756.82308,-6645.027006],
+      [147762.42308,-6640.027006,147801.92308,-6640.028026],
+      [147806.82308,-6645.027006,147806.82308,-6647.994304],
+    ];
+
+    // 체어 ARC 원본 31개 [cx,cy,r,startDeg,endDeg] (Y-up 로컬)
+    const RAW_CHAIR_ARCS = [
+      [148500.240758,-6666.713677,511.292294,156.488074,203.657327],
+      [148211.918843,-6666.527006,373.047,139.936835,220.063165],
+      [148027.896984,-6979.915332,15.156449,163.928823,340.274288],
+      [147998.837799,-7007.86519,7.822321,178.505057,252.0],
+      [148008.562804,-6972.564988,5.840667,55.494943,162.0],
+      [148034.502418,-7019.453327,7.822321,252.0,325.494943],
+      [148047.383662,-6985.17865,5.840667,342.0,88.505057],
+      [148261.081674,-6941.592396,25.4,0.0,90.0],
+      [148083.063813,-6941.592396,25.4,90.0,180.0],
+      [148083.063813,-6968.331986,25.4,180.0,266.172844],
+      [148261.081674,-6980.240668,25.4,266.172844,360.0],
+      [148363.779653,-6835.902982,72.762636,266.669788,363.263707],
+      [147180.667481,-6666.348072,1266.604275,352.496013,367.845224],
+      [148369.952811,-6490.117705,65.5493,357.077531,93.189706],
+      [148027.896984,-6353.138652,15.156449,19.725712,196.071177],
+      [147998.837799,-6325.188793,7.822321,108.0,181.494943],
+      [148008.562804,-6360.488995,5.840667,198.0,304.505057],
+      [148034.502418,-6313.600656,7.822321,34.505057,108.0],
+      [148047.383662,-6347.875333,5.840667,271.494943,378.0],
+      [148261.081674,-6391.461587,25.4,270.0,360.0],
+      [148083.063813,-6391.461587,25.4,180.0,270.0],
+      [148083.063813,-6364.721997,25.4,93.827156,180.0],
+      [148261.081674,-6352.813315,25.4,0.0,93.827156],
+      [148288.604192,-6806.009024,84.021363,265.907131,316.201566],
+      [146606.135888,-6666.527007,1754.281389,353.531396,366.468604],
+      [148288.604192,-6527.044989,84.021363,43.798434,94.092869],
+      [147799.910732,-6666.527007,15.150367,90.605432,269.394568],
+      [147761.855223,-6688.027008,5.032143,180.0,276.479401],
+      [147801.922953,-6688.124883,4.901104,270.00148,361.144277],
+      [147761.855223,-6645.027006,5.032143,83.520599,180.0],
+      [147801.922953,-6644.92913,4.901104,358.855723,449.99852],
+    ];
+
+    // Arc 근사: 체어 Y-UP 로컬 → 블록 Y-UP 좌표계로 변환 후 선분 근사
+    // 90°CCW 회전(Y-UP): 각도 변환 new_angle = old_angle + 90
+    const approxChairArc = (cx, cy, r, s0, s1, n=10) => {
+        const [ncx, ncy] = cPt(cx, cy);
+        const ns = (s0 + 90) % 360;
+        const ne = (s1 + 90) % 360;
+        let lo = ns * Math.PI / 180, hi = ne * Math.PI / 180;
+        if (hi <= lo) hi += 2 * Math.PI;
+        const segs = [];
+        for (let i = 0; i < n; i++) {
+            const a1 = lo + (hi - lo) * i / n;
+            const a2 = lo + (hi - lo) * (i + 1) / n;
+            segs.push([ncx + r*Math.cos(a1), ncy + r*Math.sin(a1),
+                       ncx + r*Math.cos(a2), ncy + r*Math.sin(a2)]);
+        }
+        return segs;
+    };
+
+    // POLYLINE 닫힌 사각형 (4점)
+    const poly4dxf = (pts, layer) => {
+        let s = `  0\nPOLYLINE\n  8\n${layer}\n 66\n     1\n 70\n     1\n 10\n0.0\n 20\n0.0\n 30\n0.0\n`;
+        for (const [x, y] of pts)
+            s += `  0\nVERTEX\n  8\n${layer}\n 10\n${x.toFixed(3)}\n 20\n${y.toFixed(3)}\n 30\n0.0\n`;
+        return s + `  0\nSEQEND\n  8\n${layer}\n`;
+    };
+
+    // LINE 엔티티
+    const lineDXF = (x1, y1, x2, y2, layer) =>
+        `  0\nLINE\n  8\n${layer}\n 10\n${x1.toFixed(3)}\n 20\n${y1.toFixed(3)}\n 30\n0.0\n 11\n${x2.toFixed(3)}\n 21\n${y2.toFixed(3)}\n 31\n0.0\n`;
+
+    // UFFIA_CHAIR: 의자만 (실물 크기 고정, INSERT시 항상 스케일 1.0 사용)
+    const buildChairBlock = () => {
+        let b = `  0\nBLOCK\n  2\n${CHAIR_NAME}\n 70\n     0\n 10\n0.0\n 20\n0.0\n 30\n0.0\n  3\n${CHAIR_NAME}\n  1\n\n`;
+
+        // 체어 LINE
+        for (const [lx1,ly1,lx2,ly2] of RAW_CHAIR_LINES) {
+            const [x1,y1] = cPt(lx1,ly1), [x2,y2] = cPt(lx2,ly2);
+            b += lineDXF(x1,y1,x2,y2,'CHAIR');
+        }
+
+        // 체어 ARC → 선분 근사 (10세그먼트)
+        for (const [cx,cy,r,s,e] of RAW_CHAIR_ARCS) {
+            for (const [ax1,ay1,ax2,ay2] of approxChairArc(cx,cy,r,s,e,10))
+                b += lineDXF(ax1,ay1,ax2,ay2,'CHAIR');
+        }
+
+        return b + `  0\nENDBLK\n  8\n0\n`;
+    };
+
+    // ═══════════════════════════════════════════════════════════════
+    // 기존 helpers (경계/통로용)
+    // ═══════════════════════════════════════════════════════════════
+    const polyToStr = (vertices, layerName) => {
+        if (!vertices || vertices.length < 2) return '';
+        let s = `  0\nPOLYLINE\n  8\n${layerName}\n 66\n     1\n 70\n     1\n 10\n0.0\n 20\n0.0\n 30\n0.0\n`;
+        vertices.forEach(v => {
+            const q = worldToCad(v);
+            s += `  0\nVERTEX\n  8\n${layerName}\n 10\n${q.x.toFixed(3)}\n 20\n${q.y.toFixed(3)}\n 30\n0.0\n`;
+        });
+        return s + `  0\nSEQEND\n  8\n${layerName}\n`;
+    };
+    const rectToVerts = (x, y, w, h) => [{x,y},{x:x+w,y},{x:x+w,y:y+h},{x,y:y+h}];
+
+    // 레이어 목록
+    const layerDefs = [
+        { name: "0",            color: 7 },
+        { name: "BOUNDARY",     color: 7 },
+        { name: "BLOCK",        color: 1 },
+        { name: "AISLE",        color: 3 },
+        { name: "DESK",         color: 5 },
+        { name: "UFFIA",        color: 1 },
+        { name: "CHAIR",        color: 8 },
+        { name: "MANAGER_DESK", color: 30 },
+    ];
+
+    // ═══════════════════════════════════════════════════════════════
+    // HEADER
+    // ═══════════════════════════════════════════════════════════════
+    let dxf = `  0\nSECTION\n  2\nHEADER\n  9\n$ACADVER\n  1\nAC1009\n  9\n$INSUNITS\n 70\n4\n  0\nENDSEC\n`;
+
+    // ═══════════════════════════════════════════════════════════════
+    // TABLES
+    // ═══════════════════════════════════════════════════════════════
+    dxf += `  0\nSECTION\n  2\nTABLES\n  0\nTABLE\n  2\nLAYER\n 70\n${layerDefs.length}\n`;
+    for (const l of layerDefs)
+        dxf += `  0\nLAYER\n  2\n${l.name}\n 70\n0\n 62\n${l.color}\n  6\nCONTINUOUS\n`;
+    dxf += `  0\nENDTAB\n  0\nENDSEC\n`;
+
+    // ═══════════════════════════════════════════════════════════════
+    // BLOCKS
+    // ═══════════════════════════════════════════════════════════════
+    dxf += `  0\nSECTION\n  2\nBLOCKS\n`;
+    // *Model_Space (R12 필수 빈 블록)
+    dxf += `  0\nBLOCK\n  2\n*Model_Space\n 70\n     0\n 10\n0.0\n 20\n0.0\n 30\n0.0\n  3\n*Model_Space\n  1\n\n  0\nENDBLK\n  8\n0\n`;
+    dxf += buildChairBlock();   // 의자 블록 (고정 크기)
+    dxf += `  0\nENDSEC\n`;
+
+    // ═══════════════════════════════════════════════════════════════
+    // ENTITIES
+    // ═══════════════════════════════════════════════════════════════
+    dxf += `  0\nSECTION\n  2\nENTITIES\n`;
+
+    // 경계
+    (state.rooms && state.rooms.length ? state.rooms.map(r=>r.poly) : state.boundaryPolygons)
+        .forEach(poly => { dxf += polyToStr(poly, "BOUNDARY"); });
+
+    // DXF 가져온 블록 / 사용자 금지구역
+    state.dxfBlocks.forEach(poly => { dxf += polyToStr(poly, "BLOCK"); });
+    state.userBlocks.forEach(b => { dxf += polyToStr(rectToVerts(b.x, b.y, b.w, b.h), "BLOCK"); });
+
+    // 통로
+    state.aisles.forEach(a => { dxf += polyToStr(rectToVerts(a.x, a.y, a.w, a.h), "AISLE"); });
+
+    // 모듈ID → 체어 방향 맵 (dir: 'down'|'up'|'left'|'right')
+    const chairDirMap = {};
+    state.items.forEach(item => {
+        if (item.type === 'chair') chairDirMap[item.moduleId] = item.dir || 'down';
+    });
+
+    // ─────────────────────────────────────────────────────────────────
+    // 책상별 모든 요소를 세계좌표 인라인 엔티티로 출력
+    //
+    // tw(along, perp): 책상 로컬 → CAD 세계좌표 변환
+    //   along=0            : 파티션 좌측 끝 (기준 꼭짓점)
+    //   along=len          : 파티션 우측 끝 (서랍 쪽)
+    //   perp=0             : 파티션 면 (책상 외곽선)
+    //   perp<0             : 파티션이 책상 밖으로 돌출하는 방향
+    //   perp>0             : 책상 안쪽 / 의자 방향
+    //
+    // 의자 INSERT: 서랍과 항상 붙어있도록 along 방향으로 슬라이딩
+    //   chairSlide = len - UFFIA_W(1400)
+    //   → 표준 1400mm 책상: slide=0 (원점 그대로)
+    //   → 1800mm 팀장석: slide=400 (의자 블록 400mm 우측 이동 → 서랍에 밀착 유지)
+    // ─────────────────────────────────────────────────────────────────
+    state.items.forEach(item => {
+        if (item.type !== 'desk') return;
+
+        const dir = chairDirMap[item.moduleId] || 'down';
+        const deskLayer = item.role === 'manager' ? 'MANAGER_DESK' : 'DESK';
+
+        // 책상 CAD 4꼭짓점 (Y-UP, flippedY 반영)
+        const {x: xNW, y: yNW} = worldToCad({x: item.x,           y: item.y         });
+        const {x: xNE          } = worldToCad({x: item.x + item.w,  y: item.y         });
+        const {         y: ySW } = worldToCad({x: item.x,           y: item.y + item.h});
+
+        const cadW   = xNE - xNW;            // 동서 폭 (항상 양수)
+        const cadH_r = yNW - ySW;            // 남북 방향 (DXF Y-UP: 양수, canvas Y-down: 음수)
+        const cadH   = Math.abs(cadH_r);     // 깊이 절대값
+        const sH     = cadH_r >= 0 ? 1 : -1; // Y 방향 부호 (DXF배경 없으면 -1)
+
+        // 방향별 로컬→세계 변환 함수와 길이(len)/깊이(dep), 의자 회전각
+        let len, dep, tw, rot;
+        if (dir === 'down') {
+            len = cadW; dep = cadH; rot = 0;
+            tw = (a, p) => [xNW + a, yNW - p * sH];
+        } else if (dir === 'up') {
+            len = cadW; dep = cadH; rot = 180;
+            tw = (a, p) => [xNE - a, ySW + p * sH];
+        } else if (dir === 'right') {
+            len = cadH; dep = cadW; rot = 90;
+            tw = (a, p) => [xNW + p, ySW + a * sH];
+        } else { // 'left'
+            len = cadH; dep = cadW; rot = 270;
+            tw = (a, p) => [xNE - p, yNW - a * sH];
+        }
+
+        // ① 책상 상판 (책상 크기에 맞게 확장)
+        dxf += poly4dxf([tw(0,0), tw(len,0), tw(len,dep), tw(0,dep)], deskLayer);
+
+        // ② 전면 파티션 (책상 폭 전체, 16mm 고정)
+        dxf += poly4dxf([tw(0,0), tw(len,0), tw(len,-16), tw(0,-16)], 'UFFIA');
+
+        // ③ 좌측 파티션 (고정 크기: 16×788mm)
+        dxf += poly4dxf([tw(-16,-6), tw(0,-6), tw(0,782), tw(-16,782)], 'UFFIA');
+
+        // ④ 우측 파티션 (고정 크기, 책상 우측 끝에 붙음)
+        dxf += poly4dxf([tw(len,-6), tw(len+16,-6), tw(len+16,782), tw(len,782)], 'UFFIA');
+
+        // ⑤ 이동서랍 (우측 앵커 — 1400mm 기준 우측 34.27mm 안쪽, 팀장석도 우측에 붙음)
+        const dR = len - 34.27;   // 서랍 우측 끝 (책상 우측 끝에서 34.27mm)
+        const dL = len - 442.27;  // 서랍 좌측 끝 (폭 408mm)
+        dxf += poly4dxf([tw(dL,169.87), tw(dR,169.87),
+                         tw(dR,722.87), tw(dL,722.87)], 'UFFIA');
+
+        // ⑥ 서랍 손잡이 (우측 앵커)
+        const hL = len - 300.77, hR = len - 163.77;
+        dxf += lineDXF(...tw(hL,722.87), ...tw(hL,736.87), 'UFFIA');
+        dxf += lineDXF(...tw(hL,736.87), ...tw(hR,736.87), 'UFFIA');
+        dxf += lineDXF(...tw(hR,736.87), ...tw(hR,722.87), 'UFFIA');
+
+        // ⑦ 의자 인라인 엔티티
+        // INSERT 대신 tw()로 직접 변환 → Y-UP/Y-DOWN 방향 무관하게 올바르게 배치
+        // cPt() 출력: [bx=along방향, by=음수(파티션에서 안쪽/앞쪽)]
+        // tw(bx+slide, -by): along=bx+slide, perp=-by(양수=책상 안쪽·앞쪽)
+        const chairSlide = len - UFFIA_W;
+        for (const [lx1,ly1,lx2,ly2] of RAW_CHAIR_LINES) {
+            const [bx1,by1] = cPt(lx1,ly1), [bx2,by2] = cPt(lx2,ly2);
+            const [wx1,wy1] = tw(bx1 + chairSlide, -by1);
+            const [wx2,wy2] = tw(bx2 + chairSlide, -by2);
+            dxf += lineDXF(wx1,wy1,wx2,wy2,'CHAIR');
+        }
+        for (const [cx2,cy2,r2,s2,e2] of RAW_CHAIR_ARCS) {
+            for (const [ax1,ay1,ax2,ay2] of approxChairArc(cx2,cy2,r2,s2,e2,10)) {
+                const [wx1,wy1] = tw(ax1 + chairSlide, -ay1);
+                const [wx2,wy2] = tw(ax2 + chairSlide, -ay2);
+                dxf += lineDXF(wx1,wy1,wx2,wy2,'CHAIR');
+            }
+        }
+    });
+
+    dxf += `  0\nENDSEC\n  0\nEOF\n`;
+
+    // 다운로드
+    const blob = new Blob([dxf], { type: 'application/dxf' });
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = `layout_UFFIA_${new Date().toISOString().slice(0,10)}.dxf`;
+    document.body.appendChild(a);
+    a.click();
+    setTimeout(() => { document.body.removeChild(a); URL.revokeObjectURL(a.href); }, 0);
+}
+
+window.addEventListener('resize', resize);
+resize();
+applyPreset('linear');
+
+// [PATCH] init rails
+wireRails();
+setTimeout(syncRails, 0);
+
+
+
+// ============================================================
+// [PATCH] Pattern Offset Rails (canvas-side UI)
+// ============================================================
+const OFFSET_MAX = 10000;
+const OFFSET_CENTER = 5000;
+
+function setPatternOffset(axis, value) {
+    const v = Math.max(0, Math.min(OFFSET_MAX, value));
+    if (axis === 'x') state.patternOffsetX = v;
+    else state.patternOffsetY = v;
+
+    // persist to room config(s)
+    const key = axis === 'x' ? 'patternOffsetX' : 'patternOffsetY';
+    if (state.allRoomsApply) {
+        for (const rid of Object.keys(state.roomConfigs)) state.roomConfigs[rid][key] = v;
+    } else if (state.activeRoomId && state.roomConfigs[state.activeRoomId]) {
+        state.roomConfigs[state.activeRoomId][key] = v;
+    }
+
+    // keep left-panel inputs in sync (if present)
+    const inp = document.getElementById(axis === 'x' ? 'inp-patternOffsetX' : 'inp-patternOffsetY');
+    if (inp) inp.value = v;
+    const val = document.getElementById(axis === 'x' ? 'val-patternOffsetX' : 'val-patternOffsetY');
+    if (val) val.innerText = v;
+
+    syncRails();
+    requestRecompute();
+}
+
+function syncRails() {
+    const railX = document.getElementById('railX');
+    const railY = document.getElementById('railY');
+    if (!railX || !railY) return;
+
+    const hx = document.getElementById('railX-handle');
+    const lx = document.getElementById('railX-label');
+    const px = (state.patternOffsetX || 0) / OFFSET_MAX;
+    if (hx) hx.style.left = (px * 100) + '%';
+    if (lx) { lx.style.left = (px * 100) + '%'; lx.textContent = 'X ' + (((state.patternOffsetX ?? OFFSET_CENTER) - OFFSET_CENTER)); }
+
+    const hy = document.getElementById('railY-handle');
+    const ly = document.getElementById('railY-label');
+    const py = (state.patternOffsetY || 0) / OFFSET_MAX;
+    if (hy) hy.style.top = (py * 100) + '%';
+    if (ly) { ly.style.top = (py * 100) + '%'; ly.textContent = 'Y ' + (((state.patternOffsetY ?? OFFSET_CENTER) - OFFSET_CENTER)); }
+}
+
+function wireRails() {
+    const railX = document.getElementById('railX');
+    const railY = document.getElementById('railY');
+    if (!railX || !railY) return;
+
+    let dragging = null;
+
+    const onMove = (e) => {
+        if (!dragging) return;
+        const pt = (e.touches && e.touches[0]) ? e.touches[0] : e;
+        if (dragging === 'x') {
+            const r = railX.getBoundingClientRect();
+            const t = Math.max(0, Math.min(1, (pt.clientX - r.left) / r.width));
+            setPatternOffset('x', Math.round(t * OFFSET_MAX));
+        } else {
+            const r = railY.getBoundingClientRect();
+            const t = Math.max(0, Math.min(1, (pt.clientY - r.top) / r.height));
+            setPatternOffset('y', Math.round(t * OFFSET_MAX));
+        }
+    };
+
+    const stop = () => { dragging = null; };
+
+    const startX = (e) => { e.preventDefault(); e.stopPropagation(); dragging = 'x'; onMove(e); };
+    const startY = (e) => { e.preventDefault(); e.stopPropagation(); dragging = 'y'; onMove(e); };
+
+    railX.addEventListener('mousedown', startX);
+    railX.addEventListener('touchstart', startX, { passive: false });
+    railY.addEventListener('mousedown', startY);
+    railY.addEventListener('touchstart', startY, { passive: false });
+
+    window.addEventListener('mousemove', onMove);
+    window.addEventListener('touchmove', onMove, { passive: false });
+    window.addEventListener('mouseup', stop);
+    window.addEventListener('touchend', stop);
+
+    window.addEventListener('resize', () => setTimeout(syncRails, 0));
+}
+
+
+// [PATCH] Left panel tab switcher (Space / Desk)
+function switchTab(tabName) {
+    const tabs = ['space', 'desk'];
+    for (const t of tabs) {
+        const btn = document.getElementById('tab-btn-' + t);
+        const content = document.getElementById('tab-content-' + t);
+        if (btn) btn.classList.toggle('active', t === tabName);
+        if (content) content.classList.toggle('active', t === tabName);
+    }
+    // After layout changes, resync canvas/rails
+    setTimeout(() => { resize(); syncRails && syncRails(); }, 0);
+}
+
+
+
+// ============================================================
+// [PROJECT] Save / Load Project (JSON)  — no server required
+function safeToast(msg){
+  try{ if (typeof toast !== 'undefined' && toast) toast(msg); }
+  catch(_){ /* ignore */ }
+}
+
+// ============================================================
+function buildProjectSnapshot() {
+    // Keep it deterministic + forward-compatible.
+    // Items can be regenerated; we still store manual geometry (aisles/blocks/rooms) + configs + view.
+    const snapshot = {
+        version: "layout-v49",
+        savedAt: new Date().toISOString(),
+        app: { name: "Office Layout (Pro+)", file: "office_layout_multiroom_maxseats_v49" },
+        state: {
+            // rooms & per-room configs
+            rooms: state.rooms || [],
+            boundaryPolygons: state.boundaryPolygons || (state.rooms||[]).map(r=>r.poly) || [],
+            roomConfigs: state.roomConfigs || {},
+            activeRoomId: state.activeRoomId || null,
+            allRoomsApply: !!state.allRoomsApply,
+
+            // DXF-derived blocks / obstacles
+            dxfBlocks: state.dxfBlocks || [],
+
+            // user geometry
+            aisles: state.aisles || [],
+            userBlocks: state.userBlocks || [],
+
+            // current layout items (to restore EXACT positions)
+            items: state.items || [],
+
+            // global options that affect rendering/interaction
+            viewMode: state.viewMode,
+            scale: state.scale,
+            panX: state.panX,
+            panY: state.panY,
+
+            // global layout defaults (in case some rooms don't have configs)
+            gridSize: state.gridSize,
+            outerSeatClear: state.outerSeatClear,
+            layoutType: state.layoutType,
+            layoutOrientation: state.layoutOrientation,
+            clusterSize: state.clusterSize,
+            voidRatio: state.voidRatio,
+            patternOffsetX: state.patternOffsetX,
+            patternOffsetY: state.patternOffsetY,
+
+            // desk module dims
+            deskW: state.deskW,
+            deskH: state.deskH,
+            chairW: state.chairW,
+            chairH: state.chairH,
+            gapX: state.gapX,
+            groupGap: state.groupGap,
+            groupSpacing: state.groupSpacing,
+            managerEnabled: state.managerEnabled,
+            managerSameSize: state.managerSameSize,
+            managerDeskW: state.managerDeskW,
+            managerDeskH: state.managerDeskH,
+            managerAttachHorizontal: state.managerAttachHorizontal,
+            managerAttachVertical: state.managerAttachVertical,
+
+            // screen params (if present in your build)
+            screenFrontT: state.screenFrontT,
+            screenSideT: state.screenSideT,
+            screenSideOverlap: state.screenSideOverlap,
+            screenSideOut: state.screenSideOut,
+            screenSideGapShared: state.screenSideGapShared
+        }
+    };
+    return snapshot;
+}
+
+function applyProjectSnapshot(snapshot) {
+    if (!snapshot || !snapshot.state) throw new Error("프로젝트 파일 형식이 올바르지 않습니다.");
+
+    const s = snapshot.state;
+
+    // Assign only known keys to avoid breaking new fields added later
+    const assign = (k) => { if (k in s) state[k] = s[k]; };
+
+    assign("rooms");
+    assign("boundaryPolygons");
+    assign("roomConfigs");
+    assign("activeRoomId");
+    assign("allRoomsApply");
+    assign("dxfBlocks");
+    assign("aisles");
+    assign("userBlocks");
+    assign("items");
+
+    // [FIX] Keep boundaryPolygons in sync with rooms (single source of truth)
+    if ((!Array.isArray(state.boundaryPolygons) || state.boundaryPolygons.length === 0) && Array.isArray(state.rooms) && state.rooms.length) {
+        state.boundaryPolygons = state.rooms.map(r => r.poly);
+    }
+    // Even if boundaryPolygons exists, ensure rooms polys are used
+    if (Array.isArray(state.rooms) && state.rooms.length) {
+        state.boundaryPolygons = state.rooms.map(r => r.poly);
+    }
+
+    assign("viewMode");
+    assign("scale");
+    assign("panX");
+    assign("panY");
+
+    assign("gridSize");
+    assign("outerSeatClear");
+    assign("layoutType");
+    assign("layoutOrientation");
+    assign("clusterSize");
+    assign("voidRatio");
+    assign("patternOffsetX");
+    assign("patternOffsetY");
+
+    assign("deskW");
+    assign("deskH");
+    assign("chairW");
+    assign("chairH");
+    assign("gapX");
+    assign("groupGap");
+    assign("groupSpacing");
+    assign("managerEnabled");
+    assign("managerSameSize");
+    assign("managerDeskW");
+    assign("managerDeskH");
+    assign("managerAttachHorizontal");
+    assign("managerAttachVertical");
+
+    assign("screenFrontT");
+    assign("screenSideT");
+    assign("screenSideOverlap");
+    assign("screenSideOut");
+    assign("screenSideGapShared");
+
+    // Reset selection/drawing transient states safely
+    state.selection = null;
+    state.isDrawingAisle = false;
+    state.drawingAisleStart = null;
+    state.drawingAisleCurrent = null;
+
+    // Ensure room list + state reflect active room config
+    if (typeof refreshRoomSelect === "function") refreshRoomSelect();
+    if (typeof applyCfgToState === "function" && state.activeRoomId) applyCfgToState(state.activeRoomId);
+
+    if (typeof updateUIControls === "function") updateUIControls();
+    if (typeof syncRails === "function") setTimeout(syncRails, 0);
+
+    // Restore items if provided, otherwise regenerate
+    if (Array.isArray(s.items) && s.items.length > 0) {
+        state.items = s.items;
+        if (typeof updateStats === 'function') updateStats();
+        if (typeof draw === 'function') draw();
+    } else {
+        if (typeof requestRecompute === "function") requestRecompute();
+        else if (typeof draw === "function") draw();
+    }
+}
+
+function downloadText(filename, text) {
+    const blob = new Blob([text], { type: "application/json" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = filename;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    URL.revokeObjectURL(url);
+}
+
+function safeFileBaseName(name) {
+    return (name || "project").replace(/[\\\/:*?"<>|]+/g, "_").trim();
+}
+
+function saveProject() {
+    try {
+        const snap = buildProjectSnapshot();
+        const stamp = snap.savedAt.replace(/[:.]/g, "-").slice(0, 19);
+        const roomCount = (state.rooms || []).length;
+        const base = safeFileBaseName(`office_layout_${roomCount}rooms_${stamp}`);
+        downloadText(`${base}.layout.json`, JSON.stringify(snap, null, 2));
+        safeToast(`프로젝트 저장 완료: ${base}.layout.json`);
+    } catch (e) {
+        console.error(e);
+        alert("프로젝트 저장 중 오류: " + e.message);
+    }
+}
+
+function openProjectPicker() {
+    const inp = document.getElementById("inp-projectFile");
+    if (!inp) return;
+    inp.value = "";
+    inp.click();
+}
+
+function loadProjectFile(file) {
+    return new Promise((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onload = () => resolve(reader.result);
+        reader.onerror = () => reject(reader.error);
+        reader.readAsText(file);
+    });
+}
+
+async function handleProjectFileInput(ev) {
+    try { const st=document.getElementById('project-status'); if(st) st.textContent='상태: 파일 선택됨…'; } catch(_) {}
+    console.log('[PROJECT] file input change', ev);
+
+    const file = ev.target.files && ev.target.files[0];
+    if (!file) return;
+
+    try {
+        const txt = await loadProjectFile(file);
+        const parsed = JSON.parse(txt);
+
+        // ------------------------------------------------------------
+        // [PROJECT] Normalize multiple save formats (for robustness)
+        // Supported:
+        //  A) { version, savedAt, state: { rooms:[...], ... } }
+        //  B) { rooms:[...], ... }                  (raw state)
+        //  C) { state:{...} }                       (legacy wrapper)
+        // ------------------------------------------------------------
+        let snap = parsed;
+
+        // If it's a raw state, wrap it
+        if (snap && !snap.state && Array.isArray(snap.rooms)) {
+            snap = { version: "layout-rawstate", savedAt: new Date().toISOString(), state: snap };
+        }
+
+        // If it's a wrapper with state but state is nested differently, try to unwrap
+        if (snap && snap.state && !Array.isArray(snap.state.rooms)) {
+            if (snap.state.state && Array.isArray(snap.state.state.rooms)) {
+                snap = { ...snap, state: snap.state.state };
+            }
+        }
+
+        // Light validation (after normalization)
+        if (!snap || !snap.state || !Array.isArray(snap.state.rooms)) {
+            console.warn("[PROJECT] invalid snapshot shape", parsed);
+            throw new Error("프로젝트 JSON에 rooms/state가 없습니다.");
+        }
+
+        applyProjectSnapshot(snap);
+
+        try { const st=document.getElementById('project-status'); if(st) st.textContent='상태: 프로젝트 로드 완료'; } catch(_) {}
+        safeToast(`프로젝트 열기 완료: ${file.name}`);
+    } catch (e) {
+        console.error(e);
+        try { const st=document.getElementById('project-status'); if(st) st.textContent='상태: 프로젝트 열기 실패'; } catch(_) {}
+        alert("프로젝트 열기 실패: " + e.message);
+    }
+}
+
+
+// [PROJECT] wire file picker
+(function(){
+  const pf = document.getElementById('inp-projectFile');
+  if (pf) {
+    pf.addEventListener('change', handleProjectFileInput);
+  }
+})();
+
+// ============================================================
+// [SERVER] Save / Load via AI Server API
+// ============================================================
+function _getAuthToken() {
+    // Try parent window (when embedded as iframe), then own localStorage
+    try {
+        if (window.parent && window.parent !== window) {
+            const t = window.parent.localStorage.getItem('ai_token');
+            if (t) return t;
+        }
+    } catch(_) {}
+    return localStorage.getItem('ai_token');
+}
+
+async function saveProjectToServer() {
+    const token = _getAuthToken();
+    if (!token) { alert('로그인 후 사용해 주세요.'); return; }
+    const name = (document.getElementById('inp-projectName').value || '').trim() || '새 레이아웃 프로젝트';
+    let snap;
+    try { snap = buildProjectSnapshot(); } catch(e) { alert('스냅샷 생성 실패: ' + e.message); return; }
+    snap.projectName = name;
+
+    const statusEl = document.getElementById('server-save-status');
+    statusEl.style.display = 'block';
+    statusEl.style.color = '#6b7280';
+    statusEl.textContent = '저장 중...';
+
+    try {
+        const resp = await fetch('/api/layout/saves', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + token },
+            body: JSON.stringify({ project_name: name, project_data: snap })
+        });
+        if (!resp.ok) throw new Error((await resp.json()).detail || resp.statusText);
+        statusEl.style.color = '#059669';
+        statusEl.textContent = '✔ 서버 저장 완료: ' + name;
+        safeToast('서버에 저장 완료!');
+    } catch(e) {
+        statusEl.style.color = '#dc2626';
+        statusEl.textContent = '저장 실패: ' + e.message;
+    }
+}
+
+async function openServerProjectList() {
+    const token = _getAuthToken();
+    if (!token) { alert('로그인 후 사용해 주세요.'); return; }
+
+    const modal = document.getElementById('server-project-modal');
+    const listEl = document.getElementById('server-project-list');
+    listEl.innerHTML = '<div style="padding:16px;color:#6b7280;text-align:center;">불러오는 중...</div>';
+    modal.style.display = 'flex';
+
+    try {
+        const resp = await fetch('/api/layout/saves', {
+            headers: { 'Authorization': 'Bearer ' + token }
+        });
+        if (!resp.ok) throw new Error((await resp.json()).detail || resp.statusText);
+        const list = await resp.json();
+
+        if (!list.length) {
+            listEl.innerHTML = '<div style="padding:16px;color:#6b7280;text-align:center;">저장된 프로젝트가 없습니다.</div>';
+            return;
+        }
+
+        listEl.innerHTML = list.map(item => `
+            <div style="display:flex;align-items:center;padding:10px 12px;border-bottom:1px solid #f3f4f6;gap:8px;">
+                <div style="flex:1;min-width:0;">
+                    <div style="font-weight:600;font-size:0.9rem;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${escHtmlLayout(item.project_name)}</div>
+                    <div style="font-size:0.75rem;color:#9ca3af;">${item.created_at ? item.created_at.slice(0,16).replace('T',' ') : ''}</div>
+                </div>
+                <button onclick="loadServerProject(${item.id})" style="padding:4px 10px;background:#2563eb;color:#fff;border:none;border-radius:4px;cursor:pointer;font-size:0.8rem;flex-shrink:0;">열기</button>
+                <button onclick="deleteServerProject(${item.id},this)" style="padding:4px 10px;background:#ef4444;color:#fff;border:none;border-radius:4px;cursor:pointer;font-size:0.8rem;flex-shrink:0;">삭제</button>
+            </div>
+        `).join('');
+    } catch(e) {
+        listEl.innerHTML = '<div style="padding:16px;color:#dc2626;text-align:center;">불러오기 실패: ' + e.message + '</div>';
+    }
+}
+
+async function loadServerProject(id) {
+    const token = _getAuthToken();
+    try {
+        const resp = await fetch(`/api/layout/saves/${id}`, {
+            headers: { 'Authorization': 'Bearer ' + token }
+        });
+        if (!resp.ok) throw new Error((await resp.json()).detail || resp.statusText);
+        const item = await resp.json();
+        const snap = typeof item.project_data === 'string' ? JSON.parse(item.project_data) : item.project_data;
+
+        // Set project name in input
+        const nameEl = document.getElementById('inp-projectName');
+        if (nameEl) nameEl.value = item.project_name || '';
+
+        applyProjectSnapshot(snap);
+        document.getElementById('server-project-modal').style.display = 'none';
+        safeToast('프로젝트 열기 완료: ' + item.project_name);
+    } catch(e) {
+        alert('프로젝트 열기 실패: ' + e.message);
+    }
+}
+
+async function deleteServerProject(id, btn) {
+    if (!confirm('이 프로젝트를 삭제하시겠습니까?')) return;
+    const token = _getAuthToken();
+    try {
+        const resp = await fetch(`/api/layout/saves/${id}`, {
+            method: 'DELETE',
+            headers: { 'Authorization': 'Bearer ' + token }
+        });
+        if (!resp.ok) throw new Error((await resp.json()).detail || resp.statusText);
+        // Remove row from DOM
+        const row = btn.closest('div[style*="border-bottom"]');
+        if (row) row.remove();
+        safeToast('삭제 완료');
+    } catch(e) {
+        alert('삭제 실패: ' + e.message);
+    }
+}
+
+function escHtmlLayout(str) {
+    return String(str).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+}
+</script>
+</body>
+</html>

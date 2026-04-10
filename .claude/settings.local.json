@@ -1,0 +1,21 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(node -e \"require\\(''pptxgenjs''\\); console.log\\(''pptxgenjs OK''\\)\")",
+      "Bash(node -e \"require\\(''react''\\); console.log\\(''react OK''\\)\")",
+      "Bash(npm install:*)",
+      "Bash(node -e \"require\\(''pptxgenjs''\\); console.log\\(''OK''\\)\")",
+      "Bash(npm root:*)",
+      "Bash(NODE_PATH=\"C:\\\\Users\\\\uffia\\\\AppData\\\\Roaming\\\\npm\\\\node_modules\" node -e \"const pptxgen = require\\(''pptxgenjs''\\); console.log\\(''OK'', typeof pptxgen\\)\")",
+      "Bash(NODE_PATH=\"C:\\\\Users\\\\uffia\\\\AppData\\\\Roaming\\\\npm\\\\node_modules\" node gen_pptx.js)",
+      "Bash(python \"C:\\\\Users\\\\uffia\\\\AppData\\\\Roaming\\\\Claude\\\\local-agent-mode-sessions\\\\skills-plugin\\\\fc45a528-eec8-4645-8487-7d1606f769b7\\\\04ae7f0f-c9fe-4a92-aafa-4982043e2d00\\\\skills\\\\pptx\\\\scripts\\\\office\\\\soffice.py\" --headless --convert-to pdf \"AI서버_소개.pptx\")",
+      "Bash(where soffice:*)",
+      "Bash(where \"soffice.exe\")",
+      "Read(//c/Program Files/LibreOffice/program/**)",
+      "Bash(python -c \"from pptx import Presentation; p=Presentation\\(''C:\\\\\\\\Users\\\\\\\\uffia\\\\\\\\OneDrive\\\\\\\\바탕 화면\\\\\\\\claudecode\\\\\\\\ai-server\\\\\\\\AI서버_소개.pptx''\\); print\\(f''Slides: {len\\(p.slides\\)}''\\)\")",
+      "Bash(python -c \":*)",
+      "Bash(python -m markitdown \"AI서버_소개.pptx\")",
+      "Bash(pip install:*)"
+    ]
+  }
+}

@@ -1,0 +1,1279 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>AI 업무 어시스턴트</title>
+  <link rel="icon" href="data:," />
+  <link rel="stylesheet" href="/static/style.css" />
+</head>
+<body>
+
+<!-- ── 로그인 화면 ── -->
+<div id="login-screen">
+  <div class="login-card">
+    <div class="login-logo">&#x1F916;</div>
+    <h1 class="login-title">AI 업무 어시스턴트</h1>
+    <p class="login-sub">로그인하여 시작하세요</p>
+    <div id="login-error" class="login-error" style="display:none"></div>
+    <div class="form-group">
+      <label>아이디</label>
+      <input type="text" id="loginUsername" placeholder="아이디 입력" onkeydown="loginKeydown(event)" autocomplete="username" />
+    </div>
+    <div class="form-group">
+      <label>비밀번호</label>
+      <input type="password" id="loginPassword" placeholder="비밀번호 입력" onkeydown="loginKeydown(event)" autocomplete="current-password" />
+    </div>
+    <button class="primary-btn full-width" onclick="doLogin()" id="loginBtn">로그인</button>
+  </div>
+</div>
+
+<!-- ── 메인 앱 ── -->
+<div id="app" style="display:none">
+
+  <!-- 모바일 상단 헤더 -->
+  <div class="mobile-header" id="mobileHeader">
+    <button class="hamburger-btn" onclick="toggleSidebar()">&#9776;</button>
+    <span class="mobile-logo-text">AI 어시스턴트</span>
+    <span class="mobile-dept-badge" id="mobileDeptBadge"></span>
+    <button class="mobile-search-icon-btn" onclick="openSearch()" title="검색">&#x1F50D;</button>
+  </div>
+
+  <!-- 사이드바 오버레이 (모바일) -->
+  <div class="sidebar-overlay" id="sidebarOverlay" onclick="closeSidebar()"></div>
+
+  <!-- 사이드바 -->
+  <aside class="sidebar" id="mainSidebar">
+    <div class="sidebar-header">
+      <span class="logo-icon">&#x1F916;</span>
+      <span class="logo-text">AI 어시스턴트</span>
+    </div>
+
+    <!-- 검색 트리거 버튼 -->
+    <div class="search-trigger-wrap">
+      <button class="search-trigger-btn" onclick="openSearch()" id="searchTriggerBtn">
+        <span>&#x1F50D;</span>
+        <span>통합 검색</span>
+        <span class="search-kbd">Ctrl+K</span>
+      </button>
+    </div>
+
+    <!-- 로그인 유저 정보 -->
+    <div class="user-info-bar">
+      <div class="user-info-left">
+        <div class="user-avatar" id="userAvatar">U</div>
+        <div>
+          <div class="user-display-name" id="userDisplayName">-</div>
+          <div id="userRoleBadge" class="role-badge">-</div>
+        </div>
+      </div>
+      <button class="logout-btn" onclick="doLogout()" title="로그아웃">&#x2192;</button>
+    </div>
+
+    <!-- 관계사 / 부서 선택 (super_admin만 표시) -->
+    <div class="selector-section" id="selectorSection">
+      <label class="selector-label">관계사</label>
+      <select id="companySelect" onchange="onCompanyChange()">
+        <option value="">-- 선택 --</option>
+      </select>
+      <label class="selector-label" style="margin-top:12px">부서</label>
+      <div id="deptList" class="dept-list"></div>
+    </div>
+
+    <!-- 현재 선택 (dept_admin / user용) -->
+    <div id="fixedDeptInfo" class="fixed-dept-info" style="display:none">
+      <div class="selector-label">소속 부서</div>
+      <div class="fixed-dept-name" id="fixedDeptName">-</div>
+    </div>
+
+    <!-- 현재 선택 표시 (super_admin용) -->
+    <div id="currentSelection" class="current-selection" style="display:none">
+      <span id="selectionText"></span>
+    </div>
+
+    <!-- 탭 네비게이션 -->
+    <nav class="nav-tabs">
+      <button class="nav-btn active" onclick="showTab('chat')" id="btn-chat">
+        <span class="nav-icon">&#x1F4AC;</span> 채팅
+      </button>
+      <button class="nav-btn" onclick="showTab('docs')" id="btn-docs">
+        <span class="nav-icon">&#x1F4C4;</span> 문서 관리
+      </button>
+      <button class="nav-btn" onclick="showTab('proposal')" id="btn-proposal">
+        <span class="nav-icon">&#x1F4DD;</span> 제안서 작성
+      </button>
+      <button class="nav-btn" onclick="showTab('catalog')" id="btn-catalog">
+        <span class="nav-icon">&#x1F4E6;</span> 카탈로그 제안
+      </button>
+      <button class="nav-btn" onclick="showTab('quote')" id="btn-quote">
+        <span class="nav-icon">&#x1F4CA;</span> 견적서
+      </button>
+      <button class="nav-btn" onclick="showTab('hotel')" id="btn-hotel">
+        <span class="nav-icon">&#x1F3E8;</span> 세미나 견적서 발급
+      </button>
+      <button class="nav-btn" onclick="showTab('seminar')" id="btn-seminar">
+        <span class="nav-icon">&#x1F4CB;</span> 세미나 견적서(목록)
+      </button>
+      <button class="nav-btn" onclick="showTab('layout')" id="btn-layout">
+        <span class="nav-icon">&#x1F4D0;</span> 레이아웃 자동화
+      </button>
+      <button class="nav-btn" onclick="showTab('admin')" id="btn-admin" style="display:none">
+        <span class="nav-icon">&#x2699;</span> 관리
+      </button>
+    </nav>
+  </aside>
+
+  <!-- 메인 콘텐츠 -->
+  <main class="main">
+
+    <!-- ① 채팅 -->
+    <section id="tab-chat" class="tab-content active">
+      <!-- 세션 목록 패널 -->
+      <div class="sessions-panel" id="sessionsPanel">
+        <button class="new-chat-btn" onclick="newChat()">&#x2B; 새 대화</button>
+        <div id="sessionList" class="session-list"></div>
+      </div>
+      <!-- 채팅 영역 -->
+      <div class="chat-main">
+        <div class="tab-header">
+          <h2 id="chatTabTitle">AI 채팅</h2>
+          <button class="mobile-sessions-btn" onclick="toggleSessionsPanel()" title="대화 목록">&#x1F5D2;</button>
+          <!-- 채팅 모드 전환 -->
+          <div class="chat-mode-switch" id="chatModeSwitch">
+            <button id="btnModeDesk" class="mode-switch-btn active" onclick="setChatServiceMode('desk')" title="사내 문서 기반 AI 어시스턴트">🏢 사내 AI</button>
+            <button id="btnModeLLM"  class="mode-switch-btn"        onclick="setChatServiceMode('llm')"  title="ChatGPT처럼 자유롭게 대화 + 실시간 웹검색">🤖 LLM 서비스</button>
+          </div>
+        </div>
+        <div id="chatMessages" class="chat-messages">
+          <div class="welcome-msg">
+            <p>&#x1F44B; 안녕하세요!</p>
+            <p id="chatWelcomeSub">부서를 선택한 후 질문해 주세요.</p>
+          </div>
+        </div>
+        <!-- 채팅 모드 선택 바 -->
+        <div class="chat-mode-bar" id="chatModeBar" style="display:none">
+          <button class="mode-pill active" id="modePillDefault" onclick="selectMode(null)">&#x1F4AC; 기본</button>
+          <div id="modePillList" style="display:contents"></div>
+          <button class="mode-manage-btn" id="modeManageBtn" onclick="openModeModal()" style="display:none" title="모드 관리">&#x2699;&#xFE0F;</button>
+        </div>
+
+        <!-- 첨부 파일 표시 바 -->
+        <div class="attached-file-bar" id="attachedFileBar">
+          <span style="font-size:16px">&#x1F4CE;</span>
+          <span class="attached-file-name" id="attachedFileName"></span>
+          <button class="attached-file-remove" onclick="removeAttachedFile()" title="첨부 해제">&#x2715;</button>
+        </div>
+        <input type="file" id="chatFileInput" style="display:none"
+               accept=".pdf,.docx,.doc,.xlsx,.xls,.txt,.md,.csv,.pptx,.ppt"
+               onchange="onChatFileSelect(event)" />
+
+        <!-- 수정 노트 빠른 등록 패널 (관리자 전용) -->
+        <div class="chat-note-panel" id="chatNotePanel">
+          <div class="chat-note-panel-title">&#x1F4DD; 수정 노트 등록 — 다음 채팅부터 바로 반영됩니다</div>
+          <input id="chatNoteTopicInput" type="text" placeholder="주제 (예: 여름휴가 일수, 복지 포인트 한도)" />
+          <textarea id="chatNoteContentInput" placeholder="변경된 내용을 입력하세요 (예: 여름휴가는 4일에서 5일로 변경되었습니다)"></textarea>
+          <div class="chat-note-panel-actions">
+            <button class="chat-note-cancel-btn" onclick="closeChatNotePanel()">취소</button>
+            <button class="chat-note-save-btn" onclick="submitChatNote()">저장</button>
+          </div>
+        </div>
+        <div class="chat-input-area">
+          <button class="attach-btn" onclick="document.getElementById('chatFileInput').click()" title="파일 첨부 (PDF, Word, Excel, PPT 등)">&#x1F4CE;</button>
+          <button class="chat-note-btn" id="chatNoteBtn" onclick="toggleChatNotePanel()" title="수정 노트 등록 (관리자)" style="display:none">&#x1F4DD;</button>
+          <textarea id="chatInput" placeholder="질문을 입력하세요... 파일 첨부 후 질문하거나, 질문 없이 전송하면 자동 요약합니다."
+            rows="3" onkeydown="onChatKeydown(event)"></textarea>
+          <button class="send-btn" onclick="sendMessage()">&#x27A4;</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- ② 문서 관리 -->
+    <section id="tab-docs" class="tab-content">
+      <div class="tab-header"><h2>문서 관리</h2></div>
+      <!-- 모바일 PC 전용 안내 -->
+      <div class="mobile-pc-only" id="mobilePcOnly" style="display:none">
+        <div class="mobile-pc-only-inner">
+          <div style="font-size:52px;margin-bottom:16px">&#x1F5A5;</div>
+          <div style="font-size:16px;font-weight:700;margin-bottom:8px">PC에서 이용해 주세요</div>
+          <div style="font-size:14px;color:#94a3b8;line-height:1.6">문서 관리 및 업로드는<br>PC 환경에서만 지원됩니다.</div>
+        </div>
+      </div>
+      <div class="dept-required" id="docsNoDept">부서를 먼저 선택해 주세요.</div>
+      <div id="docsContent" style="display:none">
+        <!-- 고정 영역: 업로드 + 유형 선택 -->
+        <div class="docs-fixed">
+          <div class="upload-area" id="uploadArea" onclick="document.getElementById('fileInput').click()"
+               ondragover="event.preventDefault()" ondrop="onFileDrop(event)">
+            <div class="upload-icon">&#x1F4E4;</div>
+            <p>파일을 드래그하거나 클릭하여 업로드</p>
+            <p class="upload-hint">지원: PDF, Word, Excel, PowerPoint, TXT, CSV, MD</p>
+            <input type="file" id="fileInput" style="display:none"
+                   accept=".pdf,.docx,.doc,.xlsx,.xls,.txt,.md,.csv,.pptx,.ppt"
+                   onchange="onFileSelect(event)" />
+          </div>
+          <div class="doc-type-row">
+            <label>문서 유형:</label>
+            <select id="docTypeSelect">
+              <option value="manual">메뉴얼</option>
+              <option value="proposal">제안서 (참고용)</option>
+              <option value="template">제안서 양식 (PPTX 템플릿)</option>
+              <option value="other">기타</option>
+            </select>
+          </div>
+          <div id="templateStatus" class="template-status" style="display:none"></div>
+        </div>
+
+        <!-- 스크롤 영역: 문서 목록 + 수정 노트 + 공통 문서 -->
+        <div class="docs-scroll-area">
+          <div class="section-title" style="padding:12px 24px 6px">등록된 문서</div>
+          <!-- 배치 액션 바 (관리자 전용) -->
+          <div id="batchBar" class="batch-bar">
+            <label style="display:flex;align-items:center;gap:6px;cursor:pointer">
+              <input type="checkbox" id="checkAll" class="doc-check" onchange="toggleAllDocs(this.checked)" />
+              전체 선택
+            </label>
+            <span class="batch-bar-count" id="batchCount">0개 선택됨</span>
+            <button class="batch-reindex-btn" id="batchReindexBtn" onclick="batchReprocess()">선택 재색인</button>
+          </div>
+          <div id="docList" class="doc-list"></div>
+
+          <!-- 수정 노트 섹션 (관리자 전용) -->
+          <div id="notesSection" style="display:none">
+            <div class="section-title" style="padding:16px 24px 6px;display:flex;align-items:center;gap:8px">
+              수정 노트
+              <span style="font-size:12px;font-weight:400;color:#64748b">— 원본 메뉴얼보다 우선 적용됩니다</span>
+            </div>
+            <div id="noteList" class="doc-list"></div>
+            <div style="padding:4px 24px 8px">
+              <div style="display:flex;gap:8px;margin-bottom:8px">
+                <input id="noteTopicInput" type="text" placeholder="주제 (예: 여름휴가 일수)" style="flex:1;padding:8px 12px;border:1px solid var(--border);border-radius:8px;font-size:14px;background:var(--surface);color:var(--text)" />
+              </div>
+              <textarea id="noteContentInput" placeholder="수정 내용을 입력하세요 (예: 여름휴가는 기존 4일에서 5일로 변경되었습니다)" style="width:100%;padding:8px 12px;border:1px solid var(--border);border-radius:8px;font-size:14px;resize:vertical;min-height:72px;box-sizing:border-box;background:var(--surface);color:var(--text)"></textarea>
+              <div style="display:flex;justify-content:flex-end;margin-top:8px">
+                <button class="primary-btn" onclick="addNote()" style="padding:8px 20px">노트 추가</button>
+              </div>
+            </div>
+          </div>
+
+          <!-- 공통 문서 섹션 -->
+          <div id="sharedDocsSection" style="display:none">
+            <div class="section-title" style="padding:16px 24px 6px;display:flex;align-items:center;gap:8px">
+              <span id="sharedCoLabel">회사 공통 문서</span>
+              <span style="font-size:12px;font-weight:400;color:#64748b">— 이 회사의 모든 부서에서 참조됩니다</span>
+            </div>
+            <div id="sharedDocListCo" class="doc-list"></div>
+            <div id="sharedUploadCo" style="padding:0 24px 8px;display:none;gap:8px;align-items:center">
+              <label class="shared-upload-btn">
+                &#x1F4E4; 파일 선택
+                <input type="file" style="display:none"
+                       accept=".pdf,.docx,.doc,.xlsx,.xls,.txt,.md,.csv,.pptx,.ppt"
+                       onchange="handleSharedUpload(event, 'co')" />
+              </label>
+              <select id="sharedDocTypeCo" style="padding:6px 10px;border:1px solid var(--border);border-radius:7px;font-size:13px;background:var(--surface)">
+                <option value="manual">메뉴얼</option>
+                <option value="other">기타</option>
+              </select>
+            </div>
+
+            <!-- 전 관계사 공통 (super_admin 전용) -->
+            <div id="globalDocsSection" style="display:none">
+              <div class="section-title" style="padding:16px 24px 6px;display:flex;align-items:center;gap:8px">
+                전 관계사 공통 문서
+                <span style="font-size:12px;font-weight:400;color:#64748b">— 모든 관계사 전체에서 참조됩니다</span>
+              </div>
+              <div id="sharedDocListGlobal" class="doc-list"></div>
+              <div style="padding:0 24px 8px;display:flex;gap:8px;align-items:center">
+                <label class="shared-upload-btn">
+                  &#x1F4E4; 파일 선택
+                  <input type="file" style="display:none"
+                         accept=".pdf,.docx,.doc,.xlsx,.xls,.txt,.md,.csv,.pptx,.ppt"
+                         onchange="handleSharedUpload(event, 'global')" />
+                </label>
+                <select id="sharedDocTypeGlobal" style="padding:6px 10px;border:1px solid var(--border);border-radius:7px;font-size:13px;background:var(--surface)">
+                  <option value="manual">메뉴얼</option>
+                  <option value="other">기타</option>
+                </select>
+              </div>
+            </div>
+          </div>
+        </div><!-- /.docs-scroll-area -->
+      </div>
+    </section>
+
+    <!-- ③ 제안서 작성 -->
+    <section id="tab-proposal" class="tab-content">
+      <!-- 저장된 제안서 패널 -->
+      <div class="sessions-panel" id="savedProposalsPanel">
+        <div class="saved-proposals-label">저장된 제안서</div>
+        <div id="savedProposalList" class="session-list"></div>
+      </div>
+      <!-- 제안서 메인 -->
+      <div class="chat-main">
+      <div class="tab-header">
+        <h2>제안서 작성</h2>
+        <button class="mobile-sessions-btn" onclick="toggleSavedProposalsPanel()" title="저장된 제안서 목록">&#x1F4CB;</button>
+      </div>
+      <div class="dept-required" id="proposalNoDept">부서를 먼저 선택해 주세요.</div>
+      <div id="proposalContent" style="display:none; padding:20px 24px; overflow-y:auto; flex:1">
+
+        <!-- 제목 -->
+        <div class="form-group">
+          <label>
+            제안서 제목 <span class="required">*</span>
+            <button type="button" class="ai-suggest-btn" id="suggestBtn" onclick="suggestProposalFields()" title="AI 자동 작성">
+              ✨ AI 자동 작성
+            </button>
+          </label>
+          <div class="input-loading-wrap">
+            <input type="text" id="proposalTitle" placeholder="직접 입력하거나 AI 자동 작성을 사용하세요" />
+            <span class="field-spinner" id="titleSpinner" style="display:none">⏳</span>
+          </div>
+        </div>
+
+        <!-- 요구사항 -->
+        <div class="form-group">
+          <label>
+            작성 요구사항 <span class="required">*</span>
+            <span class="rfp-upload-wrap">
+              <button type="button" class="rfp-btn" onclick="document.getElementById('rfpFileInput').click()">
+                &#x1F4CE; 제안요청서 파일 첨부
+              </button>
+              <input type="file" id="rfpFileInput" style="display:none"
+                     accept=".pdf,.docx,.doc,.xlsx,.xls,.txt,.md,.csv,.pptx,.ppt"
+                     onchange="onRfpFileSelect(event)" />
+              <span id="rfpFileName" class="rfp-filename"></span>
+            </span>
+          </label>
+          <textarea id="proposalRequirements" rows="6" placeholder="제안서에 포함할 내용, 목적, 범위 등을 직접 입력하거나&#10;위 버튼으로 제안요청서 파일을 첨부하세요."></textarea>
+        </div>
+
+        <!-- 상세 정보 (접기/펼치기) -->
+        <div class="structured-fields-wrap">
+          <button type="button" class="structured-toggle-btn" onclick="toggleStructuredFields()" id="structuredToggleBtn">
+            <span id="structuredArrow">&#x25B6;</span> 상세 정보 입력
+            <span class="structured-hint">고객사 · 공간 유형 · 면적 · 예산</span>
+          </button>
+          <div id="structuredFields" class="structured-fields-body" style="display:none">
+            <div class="structured-grid">
+              <div class="form-group">
+                <label>고객사명</label>
+                <input type="text" id="clientName" placeholder="예: OO그룹 본사" />
+              </div>
+              <div class="form-group">
+                <label>공간 유형</label>
+                <input type="text" id="spaceType" placeholder="예: 임원실, 일반사무실, 회의실" />
+              </div>
+              <div class="form-group">
+                <label>면적 / 규모</label>
+                <input type="text" id="areaSize" placeholder="예: 약 500㎡, 20인 규모" />
+              </div>
+              <div class="form-group">
+                <label>예산 범위</label>
+                <input type="text" id="budgetRange" placeholder="예: 1억~1.5억" />
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- 배경 정보 -->
+        <div class="form-group">
+          <label>배경 정보 (선택)</label>
+          <div class="input-loading-wrap">
+            <textarea id="proposalBackground" rows="3" placeholder="직접 입력하거나 AI 자동 작성을 사용하세요."></textarea>
+            <span class="field-spinner" id="bgSpinner" style="display:none">⏳</span>
+          </div>
+        </div>
+
+        <!-- 생성 버튼 -->
+        <div class="generate-actions">
+          <button type="button" class="outline-gen-btn" onclick="generateOutline()" id="outlineBtn">
+            &#x1F4CB; 1단계: 목차 생성
+          </button>
+          <button type="button" class="primary-btn" onclick="generateProposal()" id="generateBtn">
+            &#x1F4DD; 바로 생성
+          </button>
+        </div>
+
+        <!-- 목차 편집 (1단계 완료 후 표시) -->
+        <div id="outlineSection" class="outline-section" style="display:none">
+          <div class="outline-section-header">
+            <div>
+              <div class="section-title" style="padding:0">생성된 목차 <span style="font-weight:400;font-size:11px;color:#94a3b8">(수정 가능)</span></div>
+              <div style="font-size:12px;color:#94a3b8;margin-top:3px">목차를 확인·수정한 후 본문을 생성하세요.</div>
+            </div>
+            <button type="button" class="primary-btn" onclick="generateProposalFromOutline()" id="generateFromOutlineBtn">
+              &#x1F4DD; 2단계: 본문 생성
+            </button>
+          </div>
+          <textarea id="outlineEditor" class="outline-editor" rows="14"></textarea>
+          <!-- 섹션별 생성 진행률 -->
+          <div id="sectionProgressWrap" style="display:none" class="section-progress-wrap">
+            <div class="section-progress-header">
+              <span id="sectionProgressLabel">섹션 생성 중...</span>
+              <span id="sectionProgressPercent" class="section-progress-pct">0%</span>
+            </div>
+            <div class="section-progress-track">
+              <div id="sectionProgressFill" class="section-progress-fill" style="width:0%"></div>
+            </div>
+            <div id="sectionProgressDetail" class="section-progress-detail">0 / 0 섹션 완료</div>
+          </div>
+        </div>
+
+        <!-- 결과 -->
+        <div id="proposalResult" style="display:none">
+          <div class="proposal-tab-bar">
+            <div id="proposalTabList" class="proposal-tab-list"></div>
+          </div>
+          <div class="result-header">
+            <span class="section-title" style="padding:0">생성된 제안서</span>
+            <div>
+              <button class="icon-btn save-proposal-btn" onclick="saveCurrentProposal()" title="제안서 저장" id="saveProposalBtn">&#x1F4BE; 저장</button>
+              <button class="icon-btn" onclick="copyProposal()" title="텍스트 복사">&#x1F4CB;</button>
+              <button class="icon-btn pptx-btn" onclick="downloadPptx()" title="PPTX 다운로드" id="pptxBtn">&#x1F4CA; PPTX</button>
+            </div>
+          </div>
+          <div id="proposalOutput" class="proposal-output"></div>
+          <div id="proposalBasedOn" class="based-on"></div>
+        </div>
+
+      </div>
+      </div><!-- end .chat-main -->
+    </section>
+
+    <!-- ④ 카탈로그 제안 -->
+    <section id="tab-catalog" class="tab-content">
+      <div class="tab-header">
+        <h2>카탈로그 제안서 생성</h2>
+        <div style="display:flex;gap:8px;align-items:center">
+          <button class="icon-btn" onclick="scanNasCatalog()" id="scanNasBtn" title="NAS 스캔 (관리자)">&#x1F504; NAS 스캔</button>
+        </div>
+      </div>
+
+      <!-- 스크롤 가능한 본문 영역 -->
+      <div class="catalog-body">
+
+        <!-- 프로젝트 정보 -->
+        <div class="catalog-section">
+          <div class="section-title">프로젝트 정보</div>
+          <div class="catalog-project-grid">
+            <div class="form-group">
+              <label>제안서 제목</label>
+              <input type="text" id="catalogTitle" placeholder="예) IIC LAB STUDIO 가구 제안서" />
+            </div>
+            <div class="form-group">
+              <label>고객사</label>
+              <input type="text" id="catalogClient" placeholder="예) IIC LAB STUDIO" />
+            </div>
+            <div class="form-group">
+              <label>날짜</label>
+              <input type="text" id="catalogDate" placeholder="예) 2026.03" />
+            </div>
+          </div>
+        </div>
+
+        <!-- 공간 구성 -->
+        <div class="catalog-section">
+          <div class="section-title" style="display:flex;justify-content:space-between;align-items:center">
+            공간 구성
+            <button class="primary-btn" onclick="addCatalogSpace()">+ 공간 추가</button>
+          </div>
+          <div id="catalogSpaceList"></div>
+        </div>
+
+        <!-- 생성 버튼 -->
+        <div style="margin-top:16px;display:flex;justify-content:flex-end;gap:10px;align-items:center">
+          <button class="secondary-btn" onclick="saveCatalogProposal()" id="catalogSaveBtn"
+                  style="display:none;font-size:14px;padding:9px 22px">
+            &#x1F4BE; 저장
+          </button>
+          <button class="primary-btn" onclick="generateCatalogPptx()" id="catalogPptxBtn"
+                  style="font-size:15px;padding:10px 28px">
+            &#x1F4CA; PPTX 생성
+          </button>
+        </div>
+
+        <!-- 저장된 제안서 목록 -->
+        <div class="catalog-section" style="margin-top:24px">
+          <div class="section-title">저장된 제안서</div>
+          <div id="catalogSavedProposalList"><div class="empty-msg">저장된 제안서가 없습니다.</div></div>
+        </div>
+
+      </div><!-- end .catalog-body -->
+    </section>
+
+    <!-- ⑤ 관리 -->
+    <section id="tab-admin" class="tab-content">
+      <div class="tab-header"><h2>관리</h2></div>
+      <div style="overflow-y:auto; flex:1; padding:16px 24px">
+
+        <!-- 관계사/부서 관리 (super_admin만) -->
+        <div id="orgManageSection">
+          <div class="admin-grid">
+            <div class="admin-card">
+              <h3>관계사 관리</h3>
+              <div class="form-row">
+                <input type="text" id="newCompanyName" placeholder="관계사 이름" />
+                <input type="text" id="newCompanyDesc" placeholder="설명 (선택)" />
+                <button class="primary-btn sm" onclick="createCompany()">추가</button>
+              </div>
+              <div id="adminCompanyList" class="admin-list"></div>
+            </div>
+            <div class="admin-card">
+              <h3>부서 관리</h3>
+              <div class="form-row">
+                <select id="adminCompanySelect">
+                  <option value="">-- 관계사 선택 --</option>
+                </select>
+                <input type="text" id="newDeptName" placeholder="부서 이름" />
+                <input type="text" id="newDeptDesc" placeholder="설명 (선택)" />
+                <button class="primary-btn sm" onclick="createDepartment()">추가</button>
+              </div>
+              <div id="adminDeptList" class="admin-list"></div>
+            </div>
+          </div>
+        </div>
+
+        <!-- 문서 재색인 (검색 품질 개선) -->
+        <div class="admin-card reindex-card" style="margin-top:16px" id="reindexSection">
+          <h3>&#x1F504; 문서 재색인</h3>
+          <p class="reindex-desc">
+            임베딩 모델이 변경되었거나 채팅에서 문서 내용을 못 찾을 경우,<br>
+            아래 버튼으로 선택한 부서의 문서를 전체 재처리합니다.
+          </p>
+          <div class="form-row" style="align-items:center">
+            <select id="reindexDeptSelect" style="flex:1">
+              <option value="">-- 부서 선택 --</option>
+            </select>
+            <button class="primary-btn sm" onclick="reindexAllDocuments()" id="reindexBtn">
+              전체 재색인 시작
+            </button>
+          </div>
+          <div id="reindexStatus" style="display:none;margin-top:10px;font-size:13px;padding:10px 12px;border-radius:6px"></div>
+        </div>
+
+        <!-- 사용자 관리 -->
+        <div class="admin-card" style="margin-top:16px" id="userManageSection">
+          <h3>사용자 관리</h3>
+          <div class="form-row" id="userCreateForm">
+            <!-- super_admin용: 역할·부서 선택 표시 -->
+            <input type="text" id="newUsername" placeholder="아이디" style="min-width:100px" />
+            <input type="text" id="newDisplayName" placeholder="이름 (선택)" style="min-width:90px" />
+            <input type="password" id="newUserPw" placeholder="비밀번호" style="min-width:100px" />
+            <select id="newUserRole" onchange="onNewUserRoleChange()">
+              <option value="user">일반 사용자</option>
+              <option value="dept_admin">부서 관리자</option>
+              <option value="super_admin" id="superAdminOption">최고 관리자</option>
+            </select>
+            <button class="primary-btn sm" onclick="createUser()">추가</button>
+          </div>
+          <div id="newUserDeptWrap" style="margin-top:8px;display:none">
+            <div style="font-size:12px;color:#94a3b8;margin-bottom:4px">부서 선택 (복수 선택 가능)</div>
+            <div id="newUserDeptList" style="max-height:120px;overflow-y:auto;border:1px solid var(--border);border-radius:6px;padding:6px 8px;background:var(--input-bg);display:flex;flex-wrap:wrap;gap:6px">
+              <span style="color:#64748b;font-size:12px">로딩 중...</span>
+            </div>
+          </div>
+          <div id="newUserTabWrap" style="margin-top:8px;display:none">
+            <div style="font-size:12px;color:#94a3b8;margin-bottom:4px">탭 접근 설정 (체크 해제 시 해당 탭 숨김)</div>
+            <div style="display:flex;flex-wrap:wrap;gap:6px;padding:6px 8px;border:1px solid var(--border);border-radius:6px;background:var(--input-bg)">
+              <label style="display:flex;align-items:center;gap:5px;font-size:12px;cursor:pointer;padding:3px 8px;border-radius:4px;border:1px solid var(--border);background:var(--surface,#fff);color:var(--text,#1e293b)">
+                <input type="checkbox" id="newTabChat" value="chat" checked> 채팅
+              </label>
+              <label style="display:flex;align-items:center;gap:5px;font-size:12px;cursor:pointer;padding:3px 8px;border-radius:4px;border:1px solid var(--border);background:var(--surface,#fff);color:var(--text,#1e293b)">
+                <input type="checkbox" id="newTabDocs" value="docs" checked> 문서
+              </label>
+              <label style="display:flex;align-items:center;gap:5px;font-size:12px;cursor:pointer;padding:3px 8px;border-radius:4px;border:1px solid var(--border);background:var(--surface,#fff);color:var(--text,#1e293b)">
+                <input type="checkbox" id="newTabProposal" value="proposal" checked> 제안서
+              </label>
+              <label style="display:flex;align-items:center;gap:5px;font-size:12px;cursor:pointer;padding:3px 8px;border-radius:4px;border:1px solid var(--border);background:var(--surface,#fff);color:var(--text,#1e293b)">
+                <input type="checkbox" id="newTabCatalog" value="catalog" checked> 카탈로그
+              </label>
+              <label style="display:flex;align-items:center;gap:5px;font-size:12px;cursor:pointer;padding:3px 8px;border-radius:4px;border:1px solid var(--border);background:var(--surface,#fff);color:var(--text,#1e293b)">
+                <input type="checkbox" id="newTabQuote" value="quote" checked> 견적서
+              </label>
+              <label style="display:flex;align-items:center;gap:5px;font-size:12px;cursor:pointer;padding:3px 8px;border-radius:4px;border:1px solid var(--border);background:var(--surface,#fff);color:var(--text,#1e293b)">
+                <input type="checkbox" id="newTabHotel" value="hotel" checked> 세미나 견적서 발급
+              </label>
+              <label style="display:flex;align-items:center;gap:5px;font-size:12px;cursor:pointer;padding:3px 8px;border-radius:4px;border:1px solid var(--border);background:var(--surface,#fff);color:var(--text,#1e293b)">
+                <input type="checkbox" id="newTabSeminar" value="seminar" checked> 세미나 견적서
+              </label>
+              <label style="display:flex;align-items:center;gap:5px;font-size:12px;cursor:pointer;padding:3px 8px;border-radius:4px;border:1px solid var(--border);background:var(--surface,#fff);color:var(--text,#1e293b)">
+                <input type="checkbox" id="newTabLayout" value="layout" checked> 레이아웃 자동화
+              </label>
+            </div>
+          </div>
+          <!-- 부서 필터 버튼 -->
+          <div id="userDeptFilterWrap" style="margin:10px 0 6px;display:flex;flex-wrap:wrap;gap:5px;align-items:center">
+            <span style="font-size:11px;color:var(--text-secondary);white-space:nowrap">부서 필터:</span>
+            <div id="userDeptFilterBtns" style="display:flex;flex-wrap:wrap;gap:4px"></div>
+          </div>
+          <!-- 이름/아이디 검색 -->
+          <div style="margin:0 0 6px">
+            <input type="text" id="userSearchInput" placeholder="&#x1F50D; 이름 또는 아이디 검색..."
+              oninput="filterUserList()"
+              style="width:100%;box-sizing:border-box;padding:6px 10px;border-radius:6px;border:1px solid var(--border);background:var(--input-bg);color:var(--text);font-size:13px;outline:none" />
+          </div>
+          <div id="userListCount" style="font-size:11px;color:var(--text-secondary);margin-bottom:4px"></div>
+          <div id="userList" class="admin-list" style="max-height:340px"></div>
+        </div>
+
+        <!-- 채팅 로그 조회 -->
+        <div class="admin-card" style="margin-top:16px" id="chatLogSection">
+          <h3 style="margin-bottom:12px">💬 직원 채팅 로그</h3>
+          <div style="display:flex;gap:8px;margin-bottom:12px;flex-wrap:wrap;align-items:center">
+            <select id="chatLogDeptFilter" style="padding:6px 10px;border:1px solid var(--border);border-radius:6px;background:var(--input-bg);color:var(--text);font-size:13px">
+              <option value="">전체 부서</option>
+            </select>
+            <select id="chatLogUserFilter" style="padding:6px 10px;border:1px solid var(--border);border-radius:6px;background:var(--input-bg);color:var(--text);font-size:13px">
+              <option value="">전체 사용자</option>
+            </select>
+            <button class="secondary-btn" onclick="loadAdminChatSessions(1)">조회</button>
+            <span id="chatLogPageInfo" style="font-size:12px;color:var(--text-secondary);margin-left:auto"></span>
+            <button class="icon-btn" id="chatLogPrevBtn" onclick="adminChatLogPage(-1)" style="display:none">◀</button>
+            <button class="icon-btn" id="chatLogNextBtn" onclick="adminChatLogPage(1)" style="display:none">▶</button>
+          </div>
+          <!-- 세션 목록 -->
+          <div id="chatLogSessionList" class="admin-list" style="max-height:320px"></div>
+          <!-- 메시지 상세 패널 -->
+          <div id="chatLogDetail" style="display:none;margin-top:14px;border-top:1px solid var(--border);padding-top:14px">
+            <div style="display:flex;align-items:center;gap:8px;margin-bottom:10px">
+              <button class="secondary-btn" onclick="closeChatLogDetail()" style="padding:4px 10px;font-size:12px">← 목록</button>
+              <strong id="chatLogDetailTitle" style="font-size:14px"></strong>
+            </div>
+            <div id="chatLogMessages" style="display:flex;flex-direction:column;gap:14px;max-height:420px;overflow-y:auto"></div>
+          </div>
+        </div>
+
+      </div>
+    </section>
+
+    <!-- ⑥ 호텔 견적 -->
+    <section id="tab-hotel" class="tab-content">
+      <div class="tab-header">
+        <h2>🏨 라까사호텔 세미나 견적서</h2>
+        <div style="display:flex;gap:8px">
+          <button class="secondary-btn" onclick="resetHotelQuote()">초기화</button>
+          <button class="secondary-btn" onclick="saveHotelQuote()" id="hotelSaveBtn">💾 저장</button>
+          <button class="primary-btn" onclick="downloadHotelQuote()" id="hotelDownloadBtn">📥 견적서 다운로드</button>
+        </div>
+      </div>
+      <!-- 수정 모드 배너 -->
+      <div id="hq_edit_banner" style="display:none;align-items:center;gap:10px;background:#eff6ff;border-bottom:2px solid #93c5fd;padding:10px 24px">
+        <span style="font-size:13px;color:#1d4ed8;font-weight:600" id="hq_edit_banner_label">수정 모드</span>
+        <button type="button" onclick="cancelEditHotelQuote()"
+          style="margin-left:auto;padding:4px 14px;border:1px solid #93c5fd;border-radius:6px;background:#fff;color:#2563eb;font-size:12px;cursor:pointer">✕ 수정 취소</button>
+      </div>
+
+      <div style="overflow-y:auto;flex:1;padding:16px 24px;display:flex;flex-direction:column;gap:16px">
+
+        <!-- 기본 정보 -->
+        <div class="admin-card">
+          <h3 style="margin-bottom:12px">기본 정보</h3>
+          <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px">
+            <div>
+              <label style="font-size:12px;color:var(--text-secondary);display:block;margin-bottom:3px">행사명 *</label>
+              <input type="text" id="hq_event_name" placeholder="예) OO기업 워크샵" style="width:100%;padding:7px 10px;border:1px solid var(--border);border-radius:6px;font-size:13px" oninput="calcHotelQuote()" />
+            </div>
+            <div>
+              <label style="font-size:12px;color:var(--text-secondary);display:block;margin-bottom:3px">주최자(담당자)</label>
+              <input type="text" id="hq_organizer" placeholder="예) 홍길동 부장" style="width:100%;padding:7px 10px;border:1px solid var(--border);border-radius:6px;font-size:13px" />
+            </div>
+            <div>
+              <label style="font-size:12px;color:var(--text-secondary);display:block;margin-bottom:3px">행사일자 *</label>
+              <div style="display:flex;align-items:center;gap:4px">
+                <input type="number" id="hq_date_y" placeholder="년도" min="2024" max="2100"
+                  style="width:65px;padding:7px 8px;border:1px solid var(--border);border-radius:6px;font-size:13px;text-align:center"
+                  oninput="onHqDateYInput()" />
+                <span style="color:var(--text-secondary);font-size:13px">-</span>
+                <input type="number" id="hq_date_m" placeholder="월" min="1" max="12"
+                  style="width:58px;padding:7px 8px;border:1px solid var(--border);border-radius:6px;font-size:13px;text-align:center"
+                  oninput="onHqDateMInput()" />
+                <span style="color:var(--text-secondary);font-size:13px">-</span>
+                <input type="number" id="hq_date_d" placeholder="일" min="1" max="31"
+                  style="width:58px;padding:7px 8px;border:1px solid var(--border);border-radius:6px;font-size:13px;text-align:center"
+                  oninput="buildHqDate()" />
+                <input type="hidden" id="hq_date" />
+              </div>
+            </div>
+            <div>
+              <label style="font-size:12px;color:var(--text-secondary);display:block;margin-bottom:3px">확정인원 *</label>
+              <input type="number" id="hq_guaranteed" min="1" value="1" style="width:100%;padding:7px 10px;border:1px solid var(--border);border-radius:6px;font-size:13px" oninput="calcHotelQuote()" />
+            </div>
+            <div>
+              <label style="font-size:12px;color:var(--text-secondary);display:block;margin-bottom:3px">연락처</label>
+              <input type="text" id="hq_tel" placeholder="010-0000-0000" style="width:100%;padding:7px 10px;border:1px solid var(--border);border-radius:6px;font-size:13px" />
+            </div>
+
+            <!-- 행사시간: 타임피커 (span 2) -->
+            <div style="grid-column:span 2">
+              <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:5px">
+                <label style="font-size:12px;color:var(--text-secondary)">행사시간</label>
+                <label style="font-size:12px;cursor:pointer;user-select:none;display:flex;align-items:center;gap:4px;color:var(--text-secondary);white-space:nowrap">
+                  <input type="checkbox" id="hq_time_manual_toggle" onchange="toggleHqTimeManual()">수동입력
+                </label>
+              </div>
+              <div id="hq_time_picker_wrap" style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding:8px 12px;border:1px solid var(--border);border-radius:6px;background:var(--surface)">
+                <select id="hq_ts_h" onchange="updateHqTime()" style="padding:4px 6px;border:1px solid var(--border);border-radius:5px;font-size:13px;background:var(--surface);color:var(--text);cursor:pointer"></select>
+                <span style="font-size:12px;color:var(--text-secondary)">시</span>
+                <div id="hq_ts_m_wrap" style="display:flex;gap:3px"></div>
+                <span style="font-size:12px;color:var(--text-secondary)">분</span>
+                <span style="font-size:16px;padding:0 6px;color:var(--text-secondary)">~</span>
+                <select id="hq_te_h" onchange="updateHqTime()" style="padding:4px 6px;border:1px solid var(--border);border-radius:5px;font-size:13px;background:var(--surface);color:var(--text);cursor:pointer"></select>
+                <span style="font-size:12px;color:var(--text-secondary)">시</span>
+                <div id="hq_te_m_wrap" style="display:flex;gap:3px"></div>
+                <span style="font-size:12px;color:var(--text-secondary)">분</span>
+              </div>
+              <input type="text" id="hq_time" placeholder="예) 09:00 ~ 18:00"
+                style="display:none;width:100%;padding:7px 10px;border:1px solid var(--border);border-radius:6px;font-size:13px;box-sizing:border-box" />
+            </div>
+
+            <!-- 이메일: 도메인 피커 (span 2) -->
+            <div style="grid-column:span 2">
+              <label style="font-size:12px;color:var(--text-secondary);display:block;margin-bottom:5px">이메일</label>
+              <div style="display:flex;align-items:center;gap:6px;margin-bottom:6px">
+                <input type="text" id="hq_email_id" placeholder="아이디"
+                  style="width:160px;padding:7px 10px;border:1px solid var(--border);border-radius:6px;font-size:13px"
+                  oninput="buildHqEmail()" />
+                <span style="font-size:14px;font-weight:700;color:var(--text-secondary)">@</span>
+                <span id="hq_email_domain_text" style="font-size:13px;color:var(--text-secondary)">선택하세요</span>
+                <input type="text" id="hq_email_domain_custom" placeholder="직접입력"
+                  style="display:none;width:160px;padding:7px 10px;border:1px solid var(--border);border-radius:6px;font-size:13px"
+                  oninput="buildHqEmail()" />
+              </div>
+              <div style="display:flex;gap:5px;flex-wrap:wrap">
+                <button type="button" id="hq_dom_naver" onclick="setHqEmailDomain('naver.com')"
+                  style="padding:5px 12px;border:1px solid var(--border);border-radius:5px;font-size:12px;cursor:pointer;background:var(--surface);color:var(--text)">naver.com</button>
+                <button type="button" id="hq_dom_gmail" onclick="setHqEmailDomain('gmail.com')"
+                  style="padding:5px 12px;border:1px solid var(--border);border-radius:5px;font-size:12px;cursor:pointer;background:var(--surface);color:var(--text)">gmail.com</button>
+                <button type="button" id="hq_dom_daum" onclick="setHqEmailDomain('daum.net')"
+                  style="padding:5px 12px;border:1px solid var(--border);border-radius:5px;font-size:12px;cursor:pointer;background:var(--surface);color:var(--text)">daum.net</button>
+                <button type="button" id="hq_dom_custom" onclick="setHqEmailDomain('custom')"
+                  style="padding:5px 12px;border:1px solid var(--border);border-radius:5px;font-size:12px;cursor:pointer;background:var(--surface);color:var(--text)">직접입력</button>
+              </div>
+              <input type="hidden" id="hq_email" />
+            </div>
+          </div>
+        </div>
+
+        <!-- Section A: 연회장 -->
+        <div class="admin-card">
+          <h3 style="margin-bottom:12px">1. 연회장 <span style="font-size:12px;font-weight:400;color:var(--text-secondary)">(10% 세금 포함)</span></h3>
+          <!-- 룸 선택 -->
+          <div style="margin-bottom:12px;display:flex;align-items:center;gap:10px;flex-wrap:wrap">
+            <label style="font-size:13px;font-weight:600">룸 선택</label>
+            <label style="display:flex;align-items:center;gap:5px;font-size:13px;cursor:pointer;padding:5px 12px;border-radius:6px;border:1px solid var(--border);background:var(--surface)">
+              <input type="radio" name="hq_room" value="conf7" checked onchange="onHotelRoomChange()"> 7층 컨퍼런스7 <span style="color:var(--text-secondary);font-size:11px">(330,000원/h)</span>
+            </label>
+            <label style="display:flex;align-items:center;gap:5px;font-size:13px;cursor:pointer;padding:5px 12px;border-radius:6px;border:1px solid var(--border);background:var(--surface)">
+              <input type="radio" name="hq_room" value="conf16" onchange="onHotelRoomChange()"> 16층 컨퍼런스16 <span style="color:var(--text-secondary);font-size:11px">(550,000원/h)</span>
+            </label>
+            <label style="display:flex;align-items:center;gap:5px;font-size:13px;cursor:pointer;padding:5px 12px;border-radius:6px;border:1px solid var(--border);background:var(--surface)">
+              <input type="radio" name="hq_room" value="glass" onchange="onHotelRoomChange()"> 7층 글라스룸2 <span style="color:var(--text-secondary);font-size:11px">(110,000원/h)</span>
+            </label>
+          </div>
+          <table style="width:100%;border-collapse:collapse;font-size:13px">
+            <thead>
+              <tr style="background:var(--bg);text-align:left">
+                <th style="padding:8px 10px;border-bottom:2px solid var(--border)">항목</th>
+                <th style="padding:8px 10px;border-bottom:2px solid var(--border);text-align:right">단가 (시간당)</th>
+                <th style="padding:8px 10px;border-bottom:2px solid var(--border);text-align:center;width:120px">이용시간 (h)</th>
+                <th style="padding:8px 10px;border-bottom:2px solid var(--border);text-align:right">금액</th>
+                <th style="padding:8px 10px;border-bottom:2px solid var(--border);font-size:11px;color:var(--text-secondary)">비고</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td style="padding:8px 10px;border-bottom:1px solid var(--border);font-weight:600" id="hq_room_label">7층 컨퍼런스7 (대관료)</td>
+                <td style="padding:8px 10px;border-bottom:1px solid var(--border);text-align:right;font-weight:600" id="hq_room_price">330,000원</td>
+                <td style="padding:8px 10px;border-bottom:1px solid var(--border);text-align:center">
+                  <input type="number" id="hq_venue_hours" min="1" value="1" style="width:90px;padding:4px 6px;border:1px solid var(--border);border-radius:4px;font-size:12px;text-align:center" oninput="calcHotelQuote()" />
+                </td>
+                <td style="padding:8px 10px;border-bottom:1px solid var(--border);text-align:right;font-weight:600;color:var(--accent)" id="hq_venue_amt">-</td>
+                <td style="padding:8px 10px;border-bottom:1px solid var(--border);font-size:11px;color:var(--text-secondary)" id="hq_room_remark">빔&스크린 / 노트북 준비 필수 · 유선1·무선2</td>
+              </tr>
+              <tr id="hq_av_row">
+                <td style="padding:8px 10px;border-bottom:1px solid var(--border)" id="hq_av_label">빔프로젝터&스크린</td>
+                <td style="padding:8px 10px;border-bottom:1px solid var(--border);text-align:right;color:#22c55e">무료 제공</td>
+                <td style="padding:8px 10px;border-bottom:1px solid var(--border)"></td>
+                <td style="padding:8px 10px;border-bottom:1px solid var(--border);text-align:right;color:#22c55e">무료</td>
+                <td style="padding:8px 10px;border-bottom:1px solid var(--border)"></td>
+              </tr>
+              <tr id="hq_sound_row">
+                <td style="padding:8px 10px;border-bottom:1px solid var(--border)">음향시설</td>
+                <td style="padding:8px 10px;border-bottom:1px solid var(--border);text-align:right;color:#22c55e">무료 제공</td>
+                <td style="padding:8px 10px;border-bottom:1px solid var(--border)"></td>
+                <td style="padding:8px 10px;border-bottom:1px solid var(--border);text-align:right;color:#22c55e">무료</td>
+                <td style="padding:8px 10px;border-bottom:1px solid var(--border)"></td>
+              </tr>
+              <tr id="hq_banner_row">
+                <td style="padding:8px 10px">현수막</td>
+                <td style="padding:8px 10px;text-align:right">110,000원/개</td>
+                <td style="padding:8px 10px;text-align:center">
+                  <input type="number" id="hq_banner_qty" min="0" value="0"
+                    style="width:90px;padding:4px 6px;border:1px solid var(--border);border-radius:4px;font-size:12px;text-align:center"
+                    oninput="calcHotelQuote()" />
+                </td>
+                <td style="padding:8px 10px;text-align:right;font-weight:600" id="hq_banner_amt">-</td>
+                <td style="padding:8px 10px;font-size:11px;color:var(--text-secondary)">최소 2주 전 요청</td>
+              </tr>
+              <tr id="hq_discount_row">
+                <td style="padding:8px 10px;color:#ef4444;font-weight:600">할인</td>
+                <td style="padding:8px 10px">
+                  <div style="display:flex;align-items:center;gap:4px;flex-wrap:wrap">
+                    <input type="number" id="hq_discount_pct" min="0" max="100" step="0.1" value="0"
+                      style="width:55px;padding:4px 6px;border:1px solid var(--border);border-radius:4px;font-size:12px;text-align:center"
+                      oninput="onHqDiscountPctChange()" />
+                    <span style="font-size:11px;color:var(--text-secondary)">%</span>
+                    <span id="hq_pct_amount_display" style="font-size:11px;color:#ef4444;white-space:nowrap"></span>
+                  </div>
+                </td>
+                <td style="padding:8px 10px">
+                  <div style="display:flex;align-items:center;gap:4px;flex-wrap:wrap">
+                    <span style="font-size:11px;color:var(--text-secondary);white-space:nowrap">+추가할인</span>
+                    <input type="number" id="hq_discount_extra" min="0" step="1000" value="0"
+                      style="width:100px;padding:4px 6px;border:1px solid #fca5a5;border-radius:4px;font-size:12px;text-align:right;color:#ef4444"
+                      oninput="calcHotelQuote()" />
+                    <span style="font-size:11px;color:var(--text-secondary)">원</span>
+                  </div>
+                </td>
+                <td style="padding:8px 10px;text-align:right;font-weight:600;color:#ef4444" id="hq_discount_total">-</td>
+                <td style="padding:8px 10px;font-size:11px;color:var(--text-secondary)" id="hq_discount_hint"></td>
+              </tr>
+            </tbody>
+            <tfoot>
+              <tr style="background:rgba(59,130,246,0.08)">
+                <td colspan="3" style="padding:10px;font-weight:700;text-align:right">SUB-TOTAL (A)</td>
+                <td style="padding:10px;font-weight:700;text-align:right;color:var(--accent)" id="hq_sub_a">-</td>
+                <td style="padding:10px;font-size:11px;color:var(--text-secondary)">10% Tax included</td>
+              </tr>
+            </tfoot>
+          </table>
+        </div>
+
+        <!-- Section B: 식사/주차 -->
+        <div class="admin-card">
+          <h3 style="margin-bottom:12px;display:flex;align-items:center;gap:8px">2. 식사 / 주차 <span style="font-size:12px;font-weight:400;color:var(--text-secondary)">(10% 세금 포함)</span>
+            <button type="button" onclick="openFbItemsMgr()" style="margin-left:auto;padding:4px 12px;border:1px solid var(--border);border-radius:4px;background:var(--surface);font-size:12px;cursor:pointer;color:var(--text)">⚙️ 항목 관리</button>
+          </h3>
+          <table style="width:100%;border-collapse:collapse;font-size:13px">
+            <thead>
+              <tr style="background:var(--bg);text-align:left">
+                <th style="padding:8px 10px;border-bottom:2px solid var(--border)">항목</th>
+                <th style="padding:8px 10px;border-bottom:2px solid var(--border);text-align:right">단가</th>
+                <th style="padding:8px 10px;border-bottom:2px solid var(--border);text-align:center;width:110px">수량</th>
+                <th style="padding:8px 10px;border-bottom:2px solid var(--border);text-align:right">금액</th>
+              </tr>
+            </thead>
+            <tbody id="hq_fb_tbody">
+              <tr><td colspan="4" style="padding:10px;color:var(--text-secondary);font-size:12px;text-align:center">아래 항목에 수량을 입력하세요 (0이면 제외)</td></tr>
+            </tbody>
+            <tfoot>
+              <tr style="background:rgba(59,130,246,0.08)">
+                <td colspan="3" style="padding:10px;font-weight:700;text-align:right">SUB-TOTAL (B)</td>
+                <td style="padding:10px;font-weight:700;text-align:right;color:var(--accent)" id="hq_sub_b">-</td>
+              </tr>
+            </tfoot>
+          </table>
+        </div>
+
+        <!-- 합계 + 담당자 -->
+        <div class="admin-card">
+          <div style="display:grid;grid-template-columns:1fr 1fr;gap:16px;align-items:start">
+            <div>
+              <label style="font-size:12px;color:var(--text-secondary);display:block;margin-bottom:3px">견적서 담당자 (서명란)</label>
+              <select id="hq_approved_by" style="width:100%;padding:7px 10px;border:1px solid var(--border);border-radius:6px;font-size:13px;background:var(--surface);color:var(--text)">
+                <option value="">-- 담당자 선택 --</option>
+                <option value="강설희">강설희</option>
+                <option value="황혜인">황혜인</option>
+              </select>
+            </div>
+            <div style="text-align:right">
+              <div style="font-size:12px;color:var(--text-secondary);margin-bottom:6px">GRAND TOTAL (A + B)</div>
+              <div id="hq_grand_total" style="font-size:24px;font-weight:700;color:var(--accent)">-</div>
+              <div style="font-size:11px;color:var(--text-secondary);margin-top:2px">10% 세금 포함</div>
+            </div>
+          </div>
+        </div>
+
+      </div>
+    </section>
+
+    <!-- ⑧ 레이아웃 자동화 -->
+    <section id="tab-layout" class="tab-content" style="padding:0;overflow:hidden;">
+      <iframe id="layoutIframe" src="/static/layout.html" style="width:100%;height:100%;border:none;display:block;" allowfullscreen></iframe>
+    </section>
+
+    <!-- ⑦ 세미나 견적서 (저장 목록) -->
+    <section id="tab-seminar" class="tab-content">
+      <div class="tab-header">
+        <h2>📋 세미나 견적서(목록)</h2>
+        <button class="secondary-btn" onclick="loadSeminarSaves()">&#x1F504; 새로고침</button>
+      </div>
+      <!-- 상태 필터 -->
+      <div style="padding:10px 24px 0;display:flex;gap:6px;align-items:center;flex-wrap:wrap">
+        <span style="font-size:12px;color:var(--text-secondary);margin-right:4px">상태 필터:</span>
+        <button id="sf_all"       onclick="setSavesFilter('all')"       style="padding:4px 12px;border-radius:14px;border:1px solid var(--border);font-size:12px;cursor:pointer;background:var(--accent);color:#fff">전체</button>
+        <button id="sf_quote"     onclick="setSavesFilter('quote')"     style="padding:4px 12px;border-radius:14px;border:1px solid var(--border);font-size:12px;cursor:pointer;background:var(--surface);color:var(--text)">견적중</button>
+        <button id="sf_contract"  onclick="setSavesFilter('contract')"  style="padding:4px 12px;border-radius:14px;border:1px solid var(--border);font-size:12px;cursor:pointer;background:var(--surface);color:var(--text)">계약완료</button>
+        <button id="sf_cancelled" onclick="setSavesFilter('cancelled')" style="padding:4px 12px;border-radius:14px;border:1px solid var(--border);font-size:12px;cursor:pointer;background:var(--surface);color:var(--text)">계약해지</button>
+        <span id="sf_count" style="margin-left:8px;font-size:12px;color:var(--text-secondary)"></span>
+        <button id="sf_export_btn" onclick="exportSeminarExcel()" disabled
+          style="margin-left:auto;padding:4px 14px;border-radius:14px;border:1px solid #16a34a;font-size:12px;cursor:pointer;background:#f0fdf4;color:#15803d;opacity:0.4">
+          📊 선택 내보내기 (0건)
+        </button>
+      </div>
+      <!-- 담당자 필터 -->
+      <div style="padding:6px 24px 0;display:flex;gap:6px;align-items:center;flex-wrap:wrap">
+        <span style="font-size:12px;color:var(--text-secondary);margin-right:4px">담당자:</span>
+        <div id="sf_manager_btns" style="display:flex;flex-wrap:wrap;gap:4px"></div>
+      </div>
+      <div style="overflow-y:auto;flex:1;padding:12px 24px">
+        <div id="seminarSaveList"><div class="empty-msg">저장된 견적서가 없습니다.</div></div>
+      </div>
+    </section>
+
+    <!-- ⑤ 견적서 -->
+    <section id="tab-quote" class="tab-content">
+      <div class="tab-header">
+        <h2>견적서 생성</h2>
+        <div style="display:flex;gap:8px;align-items:center">
+          <button class="icon-btn" onclick="scanQuotePriceList()" id="scanQuoteBtn" title="단가표 스캔 (관리자)">&#x1F504; 단가표 스캔</button>
+        </div>
+      </div>
+
+      <div class="quote-layout">
+        <!-- 왼쪽: 카테고리 브라우저 -->
+        <div class="quote-browser">
+          <div class="quote-search-bar">
+            <input id="quoteSearchInput" type="text" placeholder="제품명·코드 검색..." oninput="onQuoteSearch()" />
+          </div>
+          <div id="quoteCategoryTree" class="quote-category-tree"></div>
+          <div id="quoteProductGrid" class="quote-product-grid"></div>
+        </div>
+
+        <!-- 오른쪽: 견적 구성 -->
+        <div class="quote-builder">
+          <!-- 프로젝트 정보 -->
+          <div class="quote-info-form">
+            <div class="quote-info-row">
+              <label>프로젝트명</label>
+              <input id="quoteTitle" type="text" placeholder="예: NanoH2O 사무가구" />
+            </div>
+            <div class="quote-info-row">
+              <label>고객사</label>
+              <input id="quoteClient" type="text" placeholder="예: NanoH2O" />
+            </div>
+            <div class="quote-info-row">
+              <label>담당자</label>
+              <input id="quoteManager" type="text" placeholder="예: 홍길동 과장" />
+            </div>
+            <div class="quote-info-row">
+              <label>일자</label>
+              <input id="quoteDate" type="text" placeholder="예: 2026-03-31" />
+            </div>
+          </div>
+
+          <!-- 견적 조건 -->
+          <div class="quote-terms-panel">
+            <div class="quote-terms-title">견적 조건</div>
+            <div class="quote-terms-row">
+              <span class="quote-terms-label">유효기간</span>
+              <div class="quote-terms-chips" id="termsValidity">
+                <button class="terms-chip" onclick="setTerms('validity_days',15)">15일</button>
+                <button class="terms-chip active" onclick="setTerms('validity_days',30)">30일</button>
+                <button class="terms-chip" onclick="setTerms('validity_days',45)">45일</button>
+              </div>
+            </div>
+            <div class="quote-terms-row">
+              <span class="quote-terms-label">납품설치비</span>
+              <div class="quote-terms-chips" id="termsDeliveryInstall">
+                <button class="terms-chip active" onclick="setTerms('delivery_install','포함')">포함</button>
+                <button class="terms-chip" onclick="setTerms('delivery_install','미포함')">미포함</button>
+              </div>
+            </div>
+            <div class="quote-terms-row">
+              <span class="quote-terms-label">지급조건</span>
+              <div class="quote-terms-chips" id="termsPayment">
+                <button class="terms-chip active" onclick="setTerms('payment','현금')">현금</button>
+                <button class="terms-chip" onclick="setTerms('payment','카드')">카드</button>
+              </div>
+            </div>
+            <div class="quote-terms-row">
+              <span class="quote-terms-label">납기</span>
+              <div class="quote-terms-chips" id="termsDeliveryPeriod">
+                <button class="terms-chip active" onclick="setTerms('delivery_period','별도 협의')">별도 협의</button>
+                <button class="terms-chip" onclick="setTerms('delivery_period','발주 후 4주')">발주 후 4주</button>
+              </div>
+            </div>
+            <div class="quote-terms-row">
+              <span class="quote-terms-label">계약금</span>
+              <div class="quote-terms-chips" id="termsDeposit">
+                <button class="terms-chip active" onclick="setTerms('deposit','30%')">30%</button>
+                <button class="terms-chip" onclick="setTerms('deposit','50%')">50%</button>
+                <button class="terms-chip" onclick="setTerms('deposit','100%')">100%</button>
+              </div>
+            </div>
+          </div>
+
+          <!-- 공간 섹션 목록 -->
+          <div class="quote-sections">
+            <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:8px">
+              <span style="font-size:13px;font-weight:600;color:#475569">견적 항목</span>
+              <button class="icon-btn sm" onclick="addQuoteSection()">&#x2B; 구역 추가</button>
+            </div>
+            <div id="quoteSectionList"></div>
+          </div>
+
+          <!-- 합계 요약 -->
+          <div class="quote-summary" id="quoteSummary" style="display:none">
+            <div class="quote-summary-row">
+              <span>견적금액 (VAT 별도)</span>
+              <strong id="quoteTotalAmount">0원</strong>
+            </div>
+            <div class="quote-summary-row">
+              <span>부가세 (10%)</span>
+              <span id="quoteVat">0원</span>
+            </div>
+            <div class="quote-summary-row total">
+              <span>합계 (VAT 포함)</span>
+              <strong id="quoteGrandTotal">0원</strong>
+            </div>
+          </div>
+
+          <!-- 생성 버튼 -->
+          <div style="display:flex;gap:8px;margin-top:12px">
+            <button class="primary-btn" onclick="generateQuoteExcel()" style="flex:1">&#x1F4E5; 견적서 다운로드</button>
+            <button class="primary-btn" onclick="saveQuoteProposal()" style="flex:1;background:#6366f1">&#x1F4BE; 저장하기</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- 저장된 견적서 목록 -->
+      <div class="quote-saved-section">
+        <div style="font-size:13px;font-weight:600;color:#475569;margin-bottom:8px">&#x1F4C2; 저장된 견적서</div>
+        <div id="quoteSavedList" class="catalog-saved-list"></div>
+      </div>
+    </section>
+
+  </main>
+</div>
+
+<!-- ── 통합 검색 모달 ── -->
+<div id="searchModal" class="search-modal-overlay" style="display:none" onclick="onSearchOverlayClick(event)">
+  <div class="search-modal">
+
+    <!-- 검색 입력 -->
+    <div class="search-input-wrap">
+      <span class="search-input-icon">&#x1F50D;</span>
+      <input type="text" id="searchInput" class="search-input"
+             placeholder="문서, 채팅, 제안서 검색..."
+             oninput="onSearchInput()"
+             onkeydown="onSearchKeydown(event)"
+             autocomplete="off" />
+      <button class="search-clear-btn" id="searchClearBtn" onclick="clearSearch()" style="display:none" title="지우기">&#x2715;</button>
+      <button class="search-close-btn" onclick="closeSearch()">닫기 <kbd>Esc</kbd></button>
+    </div>
+
+    <!-- 필터 탭 -->
+    <div class="search-filter-bar" id="searchFilterBar" style="display:none">
+      <button class="search-filter-tab active" data-filter="all" onclick="setSearchFilter('all')">전체</button>
+      <button class="search-filter-tab" data-filter="doc" onclick="setSearchFilter('doc')">&#x1F4C4; 문서</button>
+      <button class="search-filter-tab" data-filter="chat" onclick="setSearchFilter('chat')">&#x1F4AC; 채팅</button>
+      <button class="search-filter-tab" data-filter="proposal" onclick="setSearchFilter('proposal')">&#x1F4DD; 제안서</button>
+    </div>
+
+    <!-- 결과 영역 -->
+    <div class="search-results" id="searchResults">
+      <div class="search-empty-state" id="searchEmptyState">
+        <div class="search-empty-icon">&#x1F50D;</div>
+        <div>문서, 채팅 이력, 저장된 제안서를 통합 검색합니다</div>
+        <div class="search-hint">팁: <kbd>Ctrl</kbd>+<kbd>K</kbd> 단축키로 언제든 검색</div>
+      </div>
+    </div>
+
+  </div>
+</div>
+
+<!-- 섹션 재생성 모달 -->
+<div id="sectionRegenModal" class="modal-overlay" style="display:none" onclick="closeSectionRegenModal(event)">
+  <div class="modal-card" style="max-width:480px;width:calc(100vw - 32px)">
+    <h3>&#x1F504; 섹션 재생성</h3>
+    <p id="sectionRegenTitle" style="color:#3b82f6;font-size:13px;font-weight:600;margin:6px 0 16px"></p>
+    <div class="form-group">
+      <label>수정 지시 <span style="font-weight:400;color:#94a3b8">(선택 — 비워두면 자동으로 개선)</span></label>
+      <textarea id="sectionRegenInstruction" rows="3"
+        placeholder="예: 더 상세하게 작성해주세요&#10;예: 다른 제품 대안을 추가해주세요&#10;예: 가격대를 낮게 구성해주세요"></textarea>
+    </div>
+    <div style="display:flex;gap:8px;justify-content:flex-end;margin-top:16px">
+      <button class="secondary-btn" onclick="document.getElementById('sectionRegenModal').style.display='none'">취소</button>
+      <button class="primary-btn" onclick="submitSectionRegen()" id="sectionRegenBtn">&#x1F504; 재생성</button>
+    </div>
+  </div>
+</div>
+
+<!-- 탭 설정 모달 -->
+<div id="tabsModal" class="modal-overlay" style="display:none" onclick="closeTabsModal(event)">
+  <div class="modal-card" style="max-width:340px">
+    <h3 style="margin:0 0 8px;font-size:15px">탭 접근 설정</h3>
+    <p id="tabsModalUsername" style="color:#64748b;font-size:13px;margin-bottom:16px"></p>
+    <div style="display:flex;flex-direction:column;gap:12px;margin-bottom:20px">
+      <label style="display:flex;align-items:center;gap:10px;cursor:pointer;font-size:14px">
+        <input type="checkbox" id="tabsCb-chat" style="width:16px;height:16px" /> 💬 채팅
+      </label>
+      <label style="display:flex;align-items:center;gap:10px;cursor:pointer;font-size:14px">
+        <input type="checkbox" id="tabsCb-docs" style="width:16px;height:16px" /> 📁 문서 관리
+      </label>
+      <label style="display:flex;align-items:center;gap:10px;cursor:pointer;font-size:14px">
+        <input type="checkbox" id="tabsCb-proposal" style="width:16px;height:16px" /> 📝 제안서 작성
+      </label>
+      <label style="display:flex;align-items:center;gap:10px;cursor:pointer;font-size:14px">
+        <input type="checkbox" id="tabsCb-catalog" style="width:16px;height:16px" /> 🛋️ 카탈로그 제안
+      </label>
+      <label style="display:flex;align-items:center;gap:10px;cursor:pointer;font-size:14px">
+        <input type="checkbox" id="tabsCb-quote" style="width:16px;height:16px" /> 📊 견적서
+      </label>
+      <label style="display:flex;align-items:center;gap:10px;cursor:pointer;font-size:14px">
+        <input type="checkbox" id="tabsCb-hotel" style="width:16px;height:16px" /> 🏨 세미나 견적서 발급
+      </label>
+      <label style="display:flex;align-items:center;gap:10px;cursor:pointer;font-size:14px">
+        <input type="checkbox" id="tabsCb-seminar" style="width:16px;height:16px" /> 📋 세미나 견적서
+      </label>
+      <label style="display:flex;align-items:center;gap:10px;cursor:pointer;font-size:14px">
+        <input type="checkbox" id="tabsCb-layout" style="width:16px;height:16px" /> 📐 레이아웃 자동화
+      </label>
+    </div>
+    <div style="display:flex;gap:8px;justify-content:flex-end">
+      <button class="secondary-btn" onclick="closeTabsModal()">취소</button>
+      <button class="primary-btn" onclick="saveUserTabs()">저장</button>
+    </div>
+  </div>
+</div>
+
+<!-- 비밀번호 변경 모달 -->
+<div id="pwModal" class="modal-overlay" style="display:none" onclick="closePwModal(event)">
+  <div class="modal-card">
+    <h3>비밀번호 변경</h3>
+    <p id="pwModalUsername" style="color:#64748b;font-size:13px;margin-bottom:12px"></p>
+    <div class="form-group">
+      <label>새 비밀번호</label>
+      <input type="password" id="pwModalInput" placeholder="새 비밀번호 입력" />
+    </div>
+    <div style="display:flex;gap:8px;justify-content:flex-end;margin-top:16px">
+      <button class="secondary-btn" onclick="document.getElementById('pwModal').style.display='none'">취소</button>
+      <button class="primary-btn" onclick="submitPasswordChange()">변경</button>
+    </div>
+  </div>
+</div>
+
+<!-- 최초 로그인 / 관리자 비번 재설정 후 강제 비밀번호 변경 모달 -->
+<div id="forceChangePwModal" class="modal-overlay" style="display:none">
+  <div class="modal-card" style="max-width:420px;width:calc(100vw - 32px)">
+    <div style="text-align:center;margin-bottom:20px">
+      <div style="font-size:36px;margin-bottom:8px">🔐</div>
+      <h3 style="margin:0 0 6px;font-size:17px">비밀번호 변경 필요</h3>
+      <p style="margin:0;color:#64748b;font-size:13px">보안을 위해 새 비밀번호를 설정해야 합니다.<br>변경 전까지 서비스를 이용할 수 없습니다.</p>
+    </div>
+    <div id="forceChangePwError" class="login-error" style="display:none;margin-bottom:12px"></div>
+    <div class="form-group">
+      <label>새 비밀번호</label>
+      <input type="password" id="forceNewPw" placeholder="새 비밀번호 입력 (6자 이상)" />
+    </div>
+    <div class="form-group" style="margin-top:10px">
+      <label>비밀번호 확인</label>
+      <input type="password" id="forceNewPwConfirm" placeholder="비밀번호 재입력" onkeydown="forceChangePwKeydown(event)" />
+    </div>
+    <button class="primary-btn" style="width:100%;margin-top:16px" onclick="submitForcePasswordChange()">변경하고 시작하기</button>
+  </div>
+</div>
+
+<!-- 사용자 부서 편집 모달 -->
+<div id="deptsModal" class="modal-overlay" style="display:none" onclick="closeDeptsModal(event)">
+  <div class="modal-card" style="max-width:440px;width:calc(100vw - 32px)">
+    <h3 style="margin:0 0 4px;font-size:15px">부서 편집</h3>
+    <p id="deptsModalUsername" style="margin:0 0 14px;color:#64748b;font-size:13px"></p>
+    <div style="font-size:12px;color:#94a3b8;margin-bottom:6px">소속 부서 선택 (복수 선택 가능)</div>
+    <div id="deptsModalList" style="max-height:200px;overflow-y:auto;border:1px solid var(--border);border-radius:6px;padding:8px;background:var(--input-bg);display:flex;flex-wrap:wrap;gap:6px">
+      <span style="color:#64748b;font-size:12px">로딩 중...</span>
+    </div>
+    <div style="display:flex;gap:8px;justify-content:flex-end;margin-top:16px">
+      <button class="secondary-btn" onclick="document.getElementById('deptsModal').style.display='none'">취소</button>
+      <button class="primary-btn" onclick="submitDeptsUpdate()">저장</button>
+    </div>
+  </div>
+</div>
+
+<!-- 문서 미리보기 모달 -->
+<div id="docPreviewModal" class="modal-overlay" style="display:none" onclick="closeDocPreview(event)">
+  <div class="modal-card" style="max-width:820px;width:calc(100vw - 32px);max-height:85vh;display:flex;flex-direction:column">
+    <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:16px">
+      <h3 id="docPreviewTitle" style="margin:0;font-size:15px;flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap"></h3>
+      <button onclick="document.getElementById('docPreviewModal').style.display='none'" style="background:none;border:none;font-size:20px;cursor:pointer;color:#64748b;padding:0 0 0 12px">&#x2715;</button>
+    </div>
+    <div id="docPreviewMeta" style="font-size:12px;color:#94a3b8;margin-bottom:12px"></div>
+    <pre id="docPreviewContent" style="flex:1;overflow-y:auto;background:#f8fafc;border-radius:8px;padding:16px;font-size:13px;line-height:1.7;white-space:pre-wrap;word-break:break-word;border:1px solid var(--border);max-height:calc(85vh - 120px)"></pre>
+  </div>
+</div>
+
+<!-- 채팅 모드 관리 모달 (관리자 전용) -->
+<div id="chatModeModal" class="modal-overlay" style="display:none" onclick="closeChatModeModal(event)">
+  <div class="modal-card" style="max-width:600px;width:calc(100vw - 32px);max-height:88vh;display:flex;flex-direction:column">
+    <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:16px">
+      <h3 style="margin:0;font-size:15px">&#x2699;&#xFE0F; 채팅 모드 관리</h3>
+      <button onclick="closeChatModeModal()" style="background:none;border:none;font-size:20px;cursor:pointer;color:#64748b;padding:0">&#x2715;</button>
+    </div>
+
+    <!-- 모드 목록 -->
+    <div id="chatModeList" style="flex:1;overflow-y:auto;margin-bottom:16px;display:flex;flex-direction:column;gap:8px"></div>
+
+    <!-- 모드 추가/수정 폼 -->
+    <div class="mode-form" id="modeForm">
+      <div style="font-size:13px;font-weight:600;color:#475569;margin-bottom:8px" id="modeFormTitle">&#x2795; 새 모드 추가</div>
+      <div style="display:flex;gap:8px;margin-bottom:8px">
+        <input id="modeIcon" type="text" placeholder="아이콘 (이모지)" style="width:72px;flex-shrink:0;text-align:center;font-size:18px" maxlength="4" />
+        <input id="modeName" type="text" placeholder="모드 이름 (예: 회의록 작성)" style="flex:1" />
+        <input id="modeSortOrder" type="number" placeholder="순서" style="width:60px" value="0" />
+      </div>
+      <input id="modeDescription" type="text" placeholder="간단 설명 (예: 회의 내용을 붙여넣으면 표준 양식 회의록으로 정리)" style="width:100%;margin-bottom:8px" />
+      <textarea id="modeInstructions" placeholder="AI 지시사항 및 출력 양식&#10;예) 아래 내용을 다음 양식의 회의록으로 정리하세요:&#10;[회의명], [일시], [참석자], [안건], [결정사항], [후속조치]" style="width:100%;min-height:100px;resize:vertical" rows="5"></textarea>
+      <div style="display:flex;gap:8px;margin-top:8px;justify-content:flex-end">
+        <button class="mode-edit-btn" onclick="cancelModeEdit()">취소</button>
+        <button class="chat-note-save-btn" onclick="saveModeForm()">저장</button>
+      </div>
+      <input type="hidden" id="modeEditId" value="" />
+    </div>
+  </div>
+</div>
+
+<div id="toast" class="toast"></div>
+
+<!-- F&B 항목 관리 모달 -->
+<div id="fbMgrModal" style="display:none;position:fixed;inset:0;background:rgba(0,0,0,0.5);z-index:1100;align-items:center;justify-content:center">
+  <div style="background:var(--surface);border-radius:10px;padding:24px;width:580px;max-width:95vw;max-height:82vh;overflow-y:auto;box-shadow:0 20px 60px rgba(0,0,0,0.3)">
+    <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:4px">
+      <h3 style="margin:0;font-size:15px">식사 / 주차 항목 관리</h3>
+      <button type="button" onclick="closeFbItemsMgr()" style="background:none;border:none;font-size:18px;cursor:pointer;color:var(--text-secondary)">✕</button>
+    </div>
+    <p style="font-size:12px;color:var(--text-secondary);margin:0 0 14px 0">항목명과 단가를 수정하거나, 항목을 추가/삭제/순서 변경할 수 있습니다. 최대 20개까지 등록 가능합니다.</p>
+    <div style="display:grid;grid-template-columns:1fr 130px 36px;gap:4px;margin-bottom:6px;padding:0 4px">
+      <span style="font-size:11px;font-weight:600;color:var(--text-secondary)">항목명</span>
+      <span style="font-size:11px;font-weight:600;color:var(--text-secondary);text-align:right">단가 (원)</span>
+      <span></span>
+    </div>
+    <div id="fbMgrList" style="margin-bottom:12px"></div>
+    <button type="button" onclick="addFbMgrRow()"
+      style="width:100%;padding:7px;border:1px dashed var(--border);border-radius:6px;background:var(--bg);font-size:13px;cursor:pointer;color:var(--accent)">+ 항목 추가</button>
+    <div style="display:flex;gap:8px;justify-content:space-between;margin-top:16px">
+      <button type="button" onclick="resetFbItems()"
+        style="padding:7px 14px;border:1px solid var(--border);border-radius:6px;background:var(--bg);font-size:13px;cursor:pointer;color:var(--text-secondary)">기본값으로 초기화</button>
+      <div style="display:flex;gap:8px">
+        <button type="button" onclick="closeFbItemsMgr()"
+          style="padding:7px 16px;border:1px solid var(--border);border-radius:6px;background:var(--surface);font-size:13px;cursor:pointer">취소</button>
+        <button type="button" onclick="saveFbItemsMgr()"
+          style="padding:7px 16px;border:none;border-radius:6px;background:var(--accent);color:#fff;font-size:13px;cursor:pointer;font-weight:600">저장</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script src="/static/app.js?v=20260409d"></script>
+</body>
+</html>
